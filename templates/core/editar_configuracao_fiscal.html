@@ -1,0 +1,401 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Editar Configuração Fiscal{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-section {
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+    .form-section h5 {
+        color: #495057;
+        border-bottom: 2px solid #dee2e6;
+        padding-bottom: 0.5rem;
+        margin-bottom: 1rem;
+    }
+    .ambiente-info {
+        border-left: 4px solid #17a2b8;
+        background: #d1ecf1;
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+    .ambiente-info.sandbox {
+        border-left-color: #ffc107;
+        background: #fff3cd;
+    }
+    .ambiente-info.producao {
+        border-left-color: #28a745;
+        background: #d4edda;
+    }
+    .required-field {
+        color: #dc3545;
+    }
+    .form-control:focus {
+        border-color: #80bdff;
+        box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>
+                    <i class="fas fa-edit"></i> 
+                    Editar Configuração Fiscal
+                </h2>
+                <a href="{% url 'configuracao_fiscal' %}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left"></i> Voltar
+                </a>
+            </div>
+
+            <!-- Alertas -->
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            <!-- Informações do Ambiente -->
+            <div class="ambiente-info {{ form.instance.api_ambiente }}">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <h6 class="mb-1">
+                            <i class="fas {% if form.instance.api_ambiente == 'sandbox' %}fa-flask{% else %}fa-check-circle{% endif %}"></i>
+                            Ambiente: {{ form.instance.get_api_ambiente_display }}
+                        </h6>
+                        <small>
+                            {% if form.instance.api_ambiente == 'sandbox' %}
+                                Este ambiente é usado para testes. As notas fiscais emitidas não têm validade legal.
+                            {% else %}
+                                Este ambiente é usado para emissão real de notas fiscais com validade legal.
+                            {% endif %}
+                        </small>
+                    </div>
+                    <div class="col-md-4 text-end">
+                        {% if form.instance.ativa %}
+                            <span class="badge bg-success fs-6">
+                                <i class="fas fa-check"></i> CONFIGURAÇÃO ATIVA
+                            </span>
+                        {% else %}
+                            <span class="badge bg-secondary fs-6">
+                                <i class="fas fa-pause"></i> INATIVA
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                
+                <!-- Informações Básicas -->
+                <div class="form-section">
+                    <h5><i class="fas fa-info-circle"></i> Informações Básicas</h5>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.empresa.id_for_label }}" class="form-label">
+                                    {{ form.empresa.label }}
+                                    <span class="required-field">*</span>
+                                </label>
+                                {{ form.empresa }}
+                                {% if form.empresa.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {{ form.empresa.errors.0 }}
+                                    </div>
+                                {% endif %}
+                                {% if form.empresa.help_text %}
+                                    <div class="form-text">{{ form.empresa.help_text }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.api_ambiente.id_for_label }}" class="form-label">
+                                    {{ form.api_ambiente.label }}
+                                    <span class="required-field">*</span>
+                                </label>
+                                {{ form.api_ambiente }}
+                                {% if form.api_ambiente.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {{ form.api_ambiente.errors.0 }}
+                                    </div>
+                                {% endif %}
+                                {% if form.api_ambiente.help_text %}
+                                    <div class="form-text">{{ form.api_ambiente.help_text }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Configurações da API -->
+                <div class="form-section">
+                    <h5><i class="fas fa-plug"></i> Configurações da API</h5>
+                    
+                    <div class="row">
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label for="{{ form.api_token.id_for_label }}" class="form-label">
+                                    {{ form.api_token.label }}
+                                    <span class="required-field">*</span>
+                                </label>
+                                {{ form.api_token }}
+                                {% if form.api_token.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {{ form.api_token.errors.0 }}
+                                    </div>
+                                {% endif %}
+                                {% if form.api_token.help_text %}
+                                    <div class="form-text">{{ form.api_token.help_text }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Testar Conexão</label>
+                                <div>
+                                    <button type="button" class="btn btn-outline-info w-100" onclick="testarConexao()">
+                                        <i class="fas fa-plug"></i> Testar API
+                                    </button>
+                                </div>
+                                <div class="form-text">Teste a conexão com a API antes de salvar</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+
+                </div>
+
+                <!-- Configurações da NF-e -->
+                <div class="form-section">
+                    <h5><i class="fas fa-file-invoice"></i> Configurações da NF-e</h5>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.serie_nfe.id_for_label }}" class="form-label">
+                                    {{ form.serie_nfe.label }}
+                                    <span class="required-field">*</span>
+                                </label>
+                                {{ form.serie_nfe }}
+                                {% if form.serie_nfe.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {{ form.serie_nfe.errors.0 }}
+                                    </div>
+                                {% endif %}
+                                {% if form.serie_nfe.help_text %}
+                                    <div class="form-text">{{ form.serie_nfe.help_text }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.proximo_numero.id_for_label }}" class="form-label">
+                                    {{ form.proximo_numero.label }}
+                                    <span class="required-field">*</span>
+                                </label>
+                                {{ form.proximo_numero }}
+                                {% if form.proximo_numero.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {{ form.proximo_numero.errors.0 }}
+                                    </div>
+                                {% endif %}
+                                {% if form.proximo_numero.help_text %}
+                                    <div class="form-text">{{ form.proximo_numero.help_text }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Certificado Digital -->
+                <div class="form-section">
+                    <h5><i class="fas fa-certificate"></i> Certificado Digital</h5>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.certificado_arquivo.id_for_label }}" class="form-label">
+                                    {{ form.certificado_arquivo.label }}
+                                    {% if form.instance.api_ambiente == 'producao' %}
+                                        <span class="required-field">*</span>
+                                    {% endif %}
+                                </label>
+                                {{ form.certificado_arquivo }}
+                                {% if form.certificado_arquivo.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {{ form.certificado_arquivo.errors.0 }}
+                                    </div>
+                                {% endif %}
+                                {% if form.certificado_arquivo.help_text %}
+                                    <div class="form-text">{{ form.certificado_arquivo.help_text }}</div>
+                                {% endif %}
+                                {% if form.instance.certificado_arquivo %}
+                                    <div class="form-text text-success">
+                                        <i class="fas fa-check"></i> Certificado atual: {{ form.instance.certificado_arquivo.name }}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.certificado_senha.id_for_label }}" class="form-label">
+                                    {{ form.certificado_senha.label }}
+                                    {% if form.instance.api_ambiente == 'producao' %}
+                                        <span class="required-field">*</span>
+                                    {% endif %}
+                                </label>
+                                {{ form.certificado_senha }}
+                                {% if form.certificado_senha.errors %}
+                                    <div class="text-danger small mt-1">
+                                        {{ form.certificado_senha.errors.0 }}
+                                    </div>
+                                {% endif %}
+                                {% if form.certificado_senha.help_text %}
+                                    <div class="form-text">{{ form.certificado_senha.help_text }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if form.instance.api_ambiente == 'sandbox' %}
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i>
+                        <strong>Modo Sandbox:</strong> O certificado digital não é obrigatório para testes.
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Status da Configuração -->
+                <div class="form-section">
+                    <h5><i class="fas fa-toggle-on"></i> Status da Configuração</h5>
+                    
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            {{ form.ativa }}
+                            <label class="form-check-label" for="{{ form.ativa.id_for_label }}">
+                                {{ form.ativa.label }}
+                            </label>
+                            {% if form.ativa.errors %}
+                                <div class="text-danger small mt-1">
+                                    {{ form.ativa.errors.0 }}
+                                </div>
+                            {% endif %}
+                            {% if form.ativa.help_text %}
+                                <div class="form-text">{{ form.ativa.help_text }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    {% if form.instance.ativa %}
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <strong>Atenção:</strong> Esta é a configuração ativa. Desativá-la impedirá a emissão de notas fiscais até que outra configuração seja ativada.
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Botões de Ação -->
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <a href="{% url 'configuracao_fiscal' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-times"></i> Cancelar
+                        </a>
+                    </div>
+                    <div>
+                        <button type="button" class="btn btn-outline-info me-2" onclick="testarConexao()">
+                            <i class="fas fa-plug"></i> Testar Conexão
+                        </button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Salvar Alterações
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function testarConexao() {
+    const btn = event.target.closest('button');
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Testando...';
+    btn.disabled = true;
+    
+    // Coleta os dados do formulário
+    const formData = new FormData();
+    formData.append('api_token', document.getElementById('id_api_token').value);
+    formData.append('api_ambiente', document.getElementById('id_api_ambiente').value);
+    formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+    
+    fetch(`{% url 'testar_configuracao_fiscal' configuracao.id %}`, {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showAlert('success', data.message);
+        } else {
+            showAlert('error', data.message);
+        }
+    })
+    .catch(error => {
+        showAlert('error', 'Erro ao testar configuração: ' + error.message);
+    })
+    .finally(() => {
+        btn.innerHTML = originalHtml;
+        btn.disabled = false;
+    });
+}
+
+function showAlert(type, message) {
+    const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+    const alertHtml = `
+        <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    
+    const container = document.querySelector('.container-fluid .row .col-12');
+    const firstChild = container.children[1]; // Após o header
+    firstChild.insertAdjacentHTML('afterend', alertHtml);
+}
+
+// Atualizar informações do ambiente quando mudar
+document.getElementById('id_api_ambiente').addEventListener('change', function() {
+    const ambiente = this.value;
+    const ambienteInfo = document.querySelector('.ambiente-info');
+    const certificadoRequired = document.querySelectorAll('.required-field');
+    
+    // Atualizar classe do ambiente
+    ambienteInfo.className = `ambiente-info ${ambiente}`;
+    
+    // Atualizar texto
+    const icon = ambiente === 'sandbox' ? 'fa-flask' : 'fa-check-circle';
+    const text = ambiente === 'sandbox' ? 'Sandbox/Homologação' : 'Produção';
+    const description = ambiente === 'sandbox' ? 
+        'Este ambiente é usado para testes. As notas fiscais emitidas não têm validade legal.' :
+        'Este ambiente é usado para emissão real de notas fiscais com validade legal.';
+    
+    ambienteInfo.querySelector('h6').innerHTML = `<i class="fas ${icon}"></i> Ambiente: ${text}`;
+    ambienteInfo.querySelector('small').textContent = description;
+});
+</script>
+{% endblock %}

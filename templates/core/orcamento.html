@@ -1,0 +1,1002 @@
+{% extends 'core/base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Orçamentos - Sistema de Gestão{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 mb-0">
+                    <i class="fas fa-file-invoice-dollar text-primary me-2"></i>
+                    Gestão de Orçamentos
+                </h1>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#novoOrcamentoModal">
+                    <i class="fas fa-plus me-2"></i>
+                    Novo Orçamento
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Estatísticas -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h6 class="card-title">Total de Orçamentos</h6>
+                            <h3 class="mb-0">{{ total_orcamentos|default:"0" }}</h3>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-file-alt fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h6 class="card-title">Aprovados</h6>
+                            <h3 class="mb-0">{{ orcamentos_aprovados|default:"0" }}</h3>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-check-circle fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h6 class="card-title">Pendentes</h6>
+                            <h3 class="mb-0">{{ orcamentos_pendentes|default:"0" }}</h3>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-clock fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h6 class="card-title">Valor Aprovados (Mês)</h6>
+                            <h3 class="mb-0">R$ {{ valor_total|floatformat:2|default:"0,00" }}</h3>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-dollar-sign fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Filtros -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label for="filtroCliente" class="form-label">Cliente</label>
+                            <input type="text" class="form-control" id="filtroCliente" placeholder="Nome do cliente...">
+                        </div>
+                        <div class="col-md-2">
+                            <label for="filtroStatus" class="form-label">Status</label>
+                            <select class="form-select" id="filtroStatus">
+                                <option value="">Todos</option>
+                                <option value="rascunho">Rascunho</option>
+                                <option value="enviado">Enviado</option>
+                                <option value="aprovado">Aprovado</option>
+                                <option value="rejeitado">Rejeitado</option>
+                                <option value="cancelado">Cancelado</option>
+                                <option value="expirado">Expirado</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label for="filtroDataInicio" class="form-label">Data Início</label>
+                            <input type="date" class="form-control" id="filtroDataInicio">
+                        </div>
+                        <div class="col-md-2">
+                            <label for="filtroDataFim" class="form-label">Data Fim</label>
+                            <input type="date" class="form-control" id="filtroDataFim">
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <button type="button" class="btn btn-outline-secondary me-2" onclick="limparFiltros()">
+                                <i class="fas fa-times"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-primary me-2" onclick="aplicarFiltros()">
+                                <i class="fas fa-search"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-success" onclick="exportarOrcamentos()">
+                                <i class="fas fa-download"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Tabela de Orçamentos -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-list me-2"></i>
+                        Lista de Orçamentos
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover" id="tabelaOrcamentos">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Número</th>
+                                    <th>Cliente</th>
+                                    <th>Data</th>
+                                    <th>Validade</th>
+                                    <th>Valor Total</th>
+                                    <th>Status</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for orcamento in orcamentos %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-bold text-primary">#{{ orcamento.numero|default:"001" }}</div>
+                                        <small class="text-muted">{{ orcamento.data_criacao|date:"d/m/Y H:i" }}</small>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-sm bg-info text-white rounded-circle d-flex align-items-center justify-content-center me-2">
+                                                {{ orcamento.cliente.nome|first|upper }}
+                                            </div>
+                                            <div>
+                                                <div class="fw-bold">{{ orcamento.cliente.nome }}</div>
+                                                <small class="text-muted">{{ orcamento.cliente.email }}</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <i class="fas fa-calendar text-muted me-1"></i>
+                                        {{ orcamento.data_criacao|date:"d/m/Y" }}
+                                    </td>
+                                    <td>
+                                        <i class="fas fa-clock text-muted me-1"></i>
+                                        {{ orcamento.data_validade|date:"d/m/Y" }}
+                                        {% if orcamento.expirado %}
+                                            <br><small class="text-danger">Expirado</small>
+                                        {% elif orcamento.dias_restantes <= 3 %}
+                                            <br><small class="text-warning">{{ orcamento.dias_restantes }} dias</small>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold text-success">R$ {{ orcamento.valor_total|default:"0,00" }}</div>
+                                        <small class="text-muted">{{ orcamento.quantidade_itens }} itens</small>
+                                    </td>
+                                    <td>
+                                        {% if orcamento.status == 'rascunho' %}
+                                            <span class="badge bg-secondary">Rascunho</span>
+                                        {% elif orcamento.status == 'enviado' %}
+                                            <span class="badge bg-warning">Enviado</span>
+                                        {% elif orcamento.status == 'aprovado' %}
+                                            <span class="badge bg-success">Aprovado</span>
+                                        {% elif orcamento.status == 'rejeitado' %}
+                                            <span class="badge bg-danger">Rejeitado</span>
+                                        {% elif orcamento.status == 'cancelado' %}
+                                            <span class="badge bg-dark">Cancelado</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Expirado</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <button type="button" class="btn btn-sm btn-outline-primary" 
+                                                    onclick="visualizarOrcamento({{ orcamento.id }})" 
+                                                    title="Visualizar">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                            
+                                            {% if orcamento.status == 'rascunho' or orcamento.status == 'enviado' %}
+                                                <button type="button" class="btn btn-sm btn-outline-success" 
+                                                        onclick="editarOrcamento({{ orcamento.id }})" 
+                                                        title="Editar">
+                                                    <i class="fas fa-edit"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-success" 
+                                                        onclick="enviarOrcamento({{ orcamento.id }})" 
+                                                        title="Aprovar Orçamento">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                            {% elif orcamento.status == 'enviado' %}
+                                                <button type="button" class="btn btn-sm btn-success" 
+                                                        onclick="aprovarOrcamento({{ orcamento.id }})" 
+                                                        title="Aprovar Orçamento">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-danger" 
+                                                        onclick="rejeitarOrcamento({{ orcamento.id }})" 
+                                                        title="Rejeitar Orçamento">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            {% endif %}
+                                            
+                                            <button type="button" class="btn btn-sm btn-outline-info" 
+                                                    onclick="duplicarOrcamento({{ orcamento.id }})" 
+                                                    title="Duplicar">
+                                                <i class="fas fa-copy"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-warning" 
+                                    onclick="gerarPDF({{ orcamento.id }})" 
+                                    title="Gerar PDF">
+                                <i class="fas fa-file-pdf"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" 
+                                    onclick="enviarEmail({{ orcamento.id }})" 
+                                    title="Enviar por Email">
+                                <i class="fas fa-envelope"></i>
+                            </button>
+                                            
+                                            {% if orcamento.status == 'rascunho' or orcamento.status == 'enviado' %}
+                                                <button type="button" class="btn btn-sm btn-outline-secondary" 
+                                                        onclick="cancelarOrcamento({{ orcamento.id }})" 
+                                                        title="Cancelar">
+                                                    <i class="fas fa-ban"></i>
+                                                </button>
+                                            {% endif %}
+                                            
+                                            <button type="button" class="btn btn-sm btn-outline-danger" 
+                                                    onclick="excluirOrcamento({{ orcamento.id }})" 
+                                                    title="Excluir">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                        
+
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="7" class="text-center py-4">
+                                        <div class="text-muted">
+                                            <i class="fas fa-file-invoice-dollar fa-3x mb-3"></i>
+                                            <p class="mb-0">Nenhum orçamento encontrado</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Novo Orçamento -->
+<div class="modal fade" id="novoOrcamentoModal" tabindex="-1" aria-labelledby="novoOrcamentoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="novoOrcamentoModalLabel">
+                    <i class="fas fa-plus me-2"></i>
+                    Novo Orçamento
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="formNovoOrcamento">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="row">
+                        <!-- Informações Básicas -->
+                        <div class="col-md-6">
+                            <div class="card mb-3">
+                                <div class="card-header">
+                                    <h6 class="mb-0">Informações Básicas</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <label for="cliente" class="form-label">Cliente *</label>
+                                        <select class="form-select" id="cliente" name="cliente" required>
+                                            <option value="">Selecione um cliente...</option>
+                                            {% for cliente in clientes %}
+                                                <option value="{{ cliente.id }}">{{ cliente.nome }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="data_criacao" class="form-label">Data de Criação</label>
+                                        <input type="date" class="form-control" id="data_criacao" name="data_criacao" readonly>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="data_validade" class="form-label">Data de Validade</label>
+                                        <input type="date" class="form-control" id="data_validade" name="data_validade" readonly>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="limite_orcamento" class="form-label">Limite do Orçamento (R$)</label>
+                                        <input type="number" class="form-control" id="limite_orcamento" name="limite_orcamento" step="0.01" min="0" placeholder="0,00">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="desconto" class="form-label">Desconto (%)</label>
+                                        <input type="number" class="form-control" id="desconto" name="desconto" step="0.01" min="0" max="100" value="0">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="observacoes" class="form-label">Observações</label>
+                                        <textarea class="form-control" id="observacoes" name="observacoes" rows="3" placeholder="Observações adicionais..."></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Produtos -->
+                        <div class="col-md-6">
+                            <div class="card mb-3">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <h6 class="mb-0">Produtos</h6>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="adicionarProduto()">
+                                        <i class="fas fa-plus"></i> Adicionar
+                                    </button>
+                                </div>
+                                <div class="card-body">
+                                    <div id="listaProdutos">
+                                        <!-- Produtos serão adicionados aqui dinamicamente -->
+                                    </div>
+                                    
+                                    <!-- Totais -->
+                                    <div class="border-top pt-3 mt-3">
+                                        <div class="row">
+                                            <div class="col-6">
+                                                <strong>Subtotal:</strong>
+                                            </div>
+                                            <div class="col-6 text-end">
+                                                <span id="subtotal">R$ 0,00</span>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-6">
+                                                <strong>Desconto:</strong>
+                                            </div>
+                                            <div class="col-6 text-end">
+                                                <span id="valorDesconto">R$ 0,00</span>
+                                            </div>
+                                        </div>
+                                        <div class="row border-top pt-2">
+                                            <div class="col-6">
+                                                <strong>Total:</strong>
+                                            </div>
+                                            <div class="col-6 text-end">
+                                                <strong><span id="total">R$ 0,00</span></strong>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Criar Orçamento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+.avatar-sm {
+    width: 35px;
+    height: 35px;
+    font-size: 14px;
+}
+
+.table th {
+    border-top: none;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+.btn-group .btn {
+    border-radius: 0.25rem !important;
+    margin-right: 2px;
+}
+
+.card {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    border: 1px solid rgba(0, 0, 0, 0.125);
+}
+
+#tabelaItens input, #tabelaItens select {
+    font-size: 0.875rem;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+
+
+// Funções para gestão de orçamentos
+function enviarOrcamento(orcamentoId) {
+    if (confirm('Deseja aprovar este orçamento? O estoque será reservado automaticamente.')) {
+        fetch(`/orcamento/${orcamentoId}/aprovar/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/x-www-form-urlencoded',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('success', data.message);
+                location.reload();
+            } else {
+                showAlert('error', data.message);
+            }
+        })
+        .catch(error => {
+            showAlert('error', 'Erro ao aprovar orçamento: ' + error.message);
+        });
+    }
+}
+
+function aprovarOrcamento(orcamentoId) {
+    if (confirm('Deseja aprovar este orçamento? O estoque será reservado automaticamente.')) {
+        fetch(`/orcamento/${orcamentoId}/aprovar/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/x-www-form-urlencoded',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('success', data.message);
+                location.reload();
+            } else {
+                showAlert('error', data.message);
+            }
+        })
+        .catch(error => {
+            showAlert('error', 'Erro ao aprovar orçamento: ' + error.message);
+        });
+    }
+}
+
+function rejeitarOrcamento(orcamentoId) {
+    const motivo = prompt('Motivo da rejeição (opcional):');
+    if (motivo !== null) { // null significa que o usuário cancelou
+        const formData = new FormData();
+        formData.append('motivo', motivo);
+        
+        fetch(`/orcamento/${orcamentoId}/rejeitar/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            },
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('success', data.message);
+                location.reload();
+            } else {
+                showAlert('error', data.message);
+            }
+        })
+        .catch(error => {
+            showAlert('error', 'Erro ao rejeitar orçamento: ' + error.message);
+        });
+    }
+}
+
+function cancelarOrcamento(orcamentoId) {
+    if (confirm('Deseja cancelar este orçamento? Esta ação não pode ser desfeita.')) {
+        fetch(`/orcamento/${orcamentoId}/cancelar/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/x-www-form-urlencoded',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('success', data.message);
+                location.reload();
+            } else {
+                showAlert('error', data.message);
+            }
+        })
+        .catch(error => {
+            showAlert('error', 'Erro ao cancelar orçamento: ' + error.message);
+        });
+    }
+}
+
+
+
+function aplicarFiltros() {
+    const filtroCliente = document.getElementById('filtroCliente').value.toLowerCase();
+    const filtroStatus = document.getElementById('filtroStatus').value;
+    const filtroDataInicio = document.getElementById('filtroDataInicio').value;
+    const filtroDataFim = document.getElementById('filtroDataFim').value;
+    
+    const linhas = document.querySelectorAll('#tabelaOrcamentos tbody tr');
+    
+    linhas.forEach(linha => {
+        let mostrar = true;
+        
+        // Filtro por cliente
+        if (filtroCliente) {
+            const nomeCliente = linha.querySelector('td:nth-child(2) .fw-bold')?.textContent.toLowerCase() || '';
+            if (!nomeCliente.includes(filtroCliente)) {
+                mostrar = false;
+            }
+        }
+        
+        // Filtro por status
+        if (filtroStatus) {
+            const statusElement = linha.querySelector('.badge');
+            const status = statusElement?.textContent.toLowerCase() || '';
+            if (status !== filtroStatus.toLowerCase()) {
+                mostrar = false;
+            }
+        }
+        
+        // Filtro por data (implementação básica)
+        if (filtroDataInicio || filtroDataFim) {
+            const dataElement = linha.querySelector('td:first-child small');
+            if (dataElement) {
+                const dataTexto = dataElement.textContent;
+                // Aqui você pode implementar a lógica de filtro por data
+                // Por simplicidade, vamos deixar passar por enquanto
+            }
+        }
+        
+        linha.style.display = mostrar ? '' : 'none';
+    });
+}
+
+function limparFiltros() {
+    document.getElementById('filtroCliente').value = '';
+    document.getElementById('filtroStatus').value = '';
+    document.getElementById('filtroDataInicio').value = '';
+    document.getElementById('filtroDataFim').value = '';
+    // Mostrar todas as linhas ao limpar filtros
+    const linhas = document.querySelectorAll('#tabelaOrcamentos tbody tr');
+    linhas.forEach(linha => {
+        linha.style.display = '';
+    });
+}
+
+function exportarOrcamentos() {
+    window.open('/orcamentos/exportar-excel/', '_blank');
+}
+
+function visualizarOrcamento(orcamentoId) {
+    fetch(`/orcamento/${orcamentoId}/detalhes/`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const orcamento = data.orcamento;
+                let html = `
+                    <div class="modal fade" id="modalVisualizarOrcamento" tabindex="-1">
+                        <div class="modal-dialog modal-lg">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Orçamento #${orcamento.numero}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <strong>Cliente:</strong> ${orcamento.cliente_nome}<br>
+                                            <strong>Data:</strong> ${orcamento.data_criacao}<br>
+                                            <strong>Validade:</strong> ${orcamento.data_validade}
+                                        </div>
+                                        <div class="col-md-6">
+                                            <strong>Status:</strong> ${orcamento.status_display}<br>
+                                            <strong>Valor Total:</strong> R$ ${orcamento.valor_total.toFixed(2).replace('.', ',')}
+                                        </div>
+                                    </div>
+                                    
+                                    <h6>Itens do Orçamento:</h6>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm">
+                                            <thead>
+                                                <tr>
+                                                    <th>Produto</th>
+                                                    <th>Quantidade</th>
+                                                    <th>Preço Unit.</th>
+                                                    <th>Subtotal</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>`;
+                                            
+                orcamento.itens.forEach(item => {
+                    html += `
+                        <tr>
+                            <td>${item.produto_nome}</td>
+                            <td>${item.quantidade}</td>
+                            <td>R$ ${item.preco_unitario.toFixed(2).replace('.', ',')}</td>
+                            <td>R$ ${item.subtotal.toFixed(2).replace('.', ',')}</td>
+                        </tr>`;
+                });
+                
+                html += `
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    
+                                    <div class="row mt-3">
+                                        <div class="col-md-6">
+                                            ${orcamento.observacoes ? '<strong>Observações:</strong><br>' + orcamento.observacoes.replace(/\n/g, '<br>') : ''}
+                                        </div>
+                                        <div class="col-md-6 text-end">
+                                            <strong>Subtotal:</strong> R$ ${orcamento.subtotal.toFixed(2).replace('.', ',')}<br>
+                                            <strong>Desconto:</strong> R$ ${orcamento.desconto_valor.toFixed(2).replace('.', ',')}<br>
+                                            <strong>Total:</strong> R$ ${orcamento.valor_total.toFixed(2).replace('.', ',')}
+                                        </div>
+                                    </div>
+                                    
+                                    ${orcamento.data_expiracao_reserva ? 
+                                        '<div class="alert alert-info mt-3"><i class="fas fa-clock"></i> Reserva expira em: ' + orcamento.data_expiracao_reserva + '</div>' : ''}
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+                
+                // Remove modal anterior se existir
+                const modalExistente = document.getElementById('modalVisualizarOrcamento');
+                if (modalExistente) {
+                    modalExistente.remove();
+                }
+                
+                // Adiciona o novo modal
+                document.body.insertAdjacentHTML('beforeend', html);
+                
+                // Mostra o modal
+                const modal = new bootstrap.Modal(document.getElementById('modalVisualizarOrcamento'));
+                modal.show();
+            } else {
+                showAlert('error', data.message);
+            }
+        })
+        .catch(error => {
+            showAlert('error', 'Erro ao carregar detalhes: ' + error.message);
+        });
+}
+
+function editarOrcamento(id) {
+    console.log('Editar orçamento:', id);
+}
+
+function duplicarOrcamento(id) {
+    if (confirm('Tem certeza que deseja duplicar este orçamento?')) {
+        fetch(`/orcamento/${id}/duplicar/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('success', data.message);
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1500);
+            } else {
+                showAlert('error', data.message || 'Erro ao duplicar orçamento.');
+            }
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+            showAlert('error', 'Erro ao duplicar orçamento.');
+        });
+    }
+}
+
+function gerarPDF(id) {
+    window.open(`/orcamento/${id}/exportar-pdf/`, '_blank');
+}
+
+
+
+function enviarEmail(id) {
+    showAlert('info', 'Funcionalidade de envio por email será implementada em breve.');
+}
+
+function excluirOrcamento(id) {
+    if (confirm('Tem certeza que deseja excluir este orçamento? Esta ação não pode ser desfeita.')) {
+        fetch(`/orcamento/${id}/excluir/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/x-www-form-urlencoded',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('success', data.message);
+                location.reload();
+            } else {
+                showAlert('error', data.message);
+            }
+        })
+        .catch(error => {
+            showAlert('error', 'Erro ao excluir orçamento: ' + error.message);
+        });
+    }
+}
+
+
+
+function showAlert(type, message) {
+    const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+    const alertHtml = `
+        <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>`;
+    
+    const container = document.querySelector('.container-fluid');
+    container.insertAdjacentHTML('afterbegin', alertHtml);
+    
+    // Remove o alerta após 5 segundos
+    setTimeout(() => {
+        const alert = container.querySelector('.alert');
+        if (alert) {
+            alert.remove();
+        }
+    }, 5000);
+}
+
+
+
+// Funções para Novo Orçamento
+let contadorProdutos = 0;
+const produtosData = [];
+{% for produto in produtos %}
+produtosData.push({
+    id: {{ produto.id }},
+    nome: '{{ produto.nome|escapejs }}',
+    preco: parseFloat('{{ produto.preco|default:0 }}'.replace(',', '.')),
+    estoque: parseInt('{{ produto.quantidade_estoque|default:0 }}')
+});
+{% empty %}
+// Nenhum produto disponível
+{% endfor %}
+
+function inicializarNovoOrcamento() {
+    // Definir data de criação como hoje
+    const hoje = new Date().toISOString().split('T')[0];
+    document.getElementById('data_criacao').value = hoje;
+    
+    // Definir data de validade como 30 dias a partir de hoje
+    const dataValidade = new Date();
+    dataValidade.setDate(dataValidade.getDate() + 30);
+    document.getElementById('data_validade').value = dataValidade.toISOString().split('T')[0];
+    
+    // Limpar lista de produtos
+    document.getElementById('listaProdutos').innerHTML = '';
+    contadorProdutos = 0;
+    
+    // Resetar totais
+    atualizarTotais();
+}
+
+function adicionarProduto() {
+    const listaProdutos = document.getElementById('listaProdutos');
+    
+    // Criar options dos produtos dinamicamente
+    let optionsProdutos = '<option value="">Selecione um produto...</option>';
+    produtosData.forEach(produto => {
+        optionsProdutos += `<option value="${produto.id}" data-preco="${produto.preco}" data-estoque="${produto.estoque}">${produto.nome} (Estoque: ${produto.estoque})</option>`;
+    });
+    
+    const produtoHtml = `
+        <div class="produto-item mb-3 p-3 border rounded" data-index="${contadorProdutos}">
+            <div class="row">
+                <div class="col-md-6">
+                    <label class="form-label">Produto</label>
+                    <select class="form-select produto-select" name="produto[]" onchange="atualizarPrecoProduto(${contadorProdutos})" required>
+                        ${optionsProdutos}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Quantidade</label>
+                    <input type="number" class="form-control quantidade-input" name="quantidade[]" min="1" value="1" onchange="calcularSubtotalItem(${contadorProdutos})" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Preço Unitário</label>
+                    <input type="number" class="form-control preco-input" name="preco[]" step="0.01" min="0" readonly>
+                </div>
+                <div class="col-md-1 d-flex align-items-end">
+                    <button type="button" class="btn btn-danger btn-sm" onclick="removerProduto(${contadorProdutos})">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="row mt-2">
+                <div class="col-12 text-end">
+                    <small class="text-muted">Subtotal: <span class="subtotal-item">R$ 0,00</span></small>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    listaProdutos.insertAdjacentHTML('beforeend', produtoHtml);
+    contadorProdutos++;
+}
+
+function atualizarPrecoProduto(index) {
+    const produtoItem = document.querySelector(`[data-index="${index}"]`);
+    const select = produtoItem.querySelector('.produto-select');
+    const precoInput = produtoItem.querySelector('.preco-input');
+    
+    if (select.value) {
+        const option = select.options[select.selectedIndex];
+        const preco = parseFloat(option.dataset.preco) || 0;
+        precoInput.value = preco.toFixed(2);
+        calcularSubtotalItem(index);
+    } else {
+        precoInput.value = '';
+        calcularSubtotalItem(index);
+    }
+}
+
+function calcularSubtotalItem(index) {
+    const produtoItem = document.querySelector(`[data-index="${index}"]`);
+    const quantidade = parseFloat(produtoItem.querySelector('.quantidade-input').value) || 0;
+    const preco = parseFloat(produtoItem.querySelector('.preco-input').value) || 0;
+    const subtotal = quantidade * preco;
+    
+    produtoItem.querySelector('.subtotal-item').textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
+    atualizarTotais();
+}
+
+function removerProduto(index) {
+    const produtoItem = document.querySelector(`[data-index="${index}"]`);
+    produtoItem.remove();
+    atualizarTotais();
+}
+
+function atualizarTotais() {
+    let subtotal = 0;
+    
+    // Calcular subtotal de todos os produtos
+    document.querySelectorAll('.produto-item').forEach(item => {
+        const quantidade = parseFloat(item.querySelector('.quantidade-input').value) || 0;
+        const preco = parseFloat(item.querySelector('.preco-input').value) || 0;
+        subtotal += quantidade * preco;
+    });
+    
+    // Calcular desconto
+    const descontoPercentual = parseFloat(document.getElementById('desconto').value) || 0;
+    const valorDesconto = (subtotal * descontoPercentual) / 100;
+    const total = subtotal - valorDesconto;
+    
+    // Atualizar exibição
+    document.getElementById('subtotal').textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
+    document.getElementById('valorDesconto').textContent = `R$ ${valorDesconto.toFixed(2).replace('.', ',')}`;
+    document.getElementById('total').textContent = `R$ ${total.toFixed(2).replace('.', ',')}`;
+    
+    // Verificar limite do orçamento
+    const limite = parseFloat(document.getElementById('limite_orcamento').value) || 0;
+    if (limite > 0 && total > limite) {
+        document.getElementById('total').style.color = 'red';
+        showAlert('warning', `O valor total (R$ ${total.toFixed(2).replace('.', ',')}) excede o limite do orçamento (R$ ${limite.toFixed(2).replace('.', ',')})`);
+    } else {
+        document.getElementById('total').style.color = '';
+    }
+}
+
+// Inicializar
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Página de orçamentos carregada');
+    
+    // Event listeners
+    document.getElementById('desconto').addEventListener('input', atualizarTotais);
+    document.getElementById('limite_orcamento').addEventListener('input', atualizarTotais);
+    
+    // Event listener para o modal
+    document.getElementById('novoOrcamentoModal').addEventListener('show.bs.modal', function() {
+        inicializarNovoOrcamento();
+    });
+    
+    // Adicionar primeiro produto automaticamente quando o modal abrir
+    document.getElementById('novoOrcamentoModal').addEventListener('shown.bs.modal', function() {
+        if (document.querySelectorAll('.produto-item').length === 0) {
+            adicionarProduto();
+        }
+    });
+    
+    // Event listener para o formulário
+    document.getElementById('formNovoOrcamento').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        // Validar se há pelo menos um produto
+        const produtos = document.querySelectorAll('.produto-item');
+        if (produtos.length === 0) {
+            showAlert('error', 'Adicione pelo menos um produto ao orçamento.');
+            return;
+        }
+        
+        // Validar se todos os produtos estão preenchidos
+        let produtosValidos = true;
+        produtos.forEach(item => {
+            const select = item.querySelector('.produto-select');
+            const quantidade = item.querySelector('.quantidade-input');
+            if (!select.value || !quantidade.value || quantidade.value <= 0) {
+                produtosValidos = false;
+            }
+        });
+        
+        if (!produtosValidos) {
+            showAlert('error', 'Preencha todos os campos dos produtos corretamente.');
+            return;
+        }
+        
+        // Enviar formulário
+        const formData = new FormData(this);
+        
+        fetch(window.location.href, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('success', data.message);
+                document.getElementById('novoOrcamentoModal').querySelector('.btn-close').click();
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1500);
+            } else {
+                showAlert('error', data.message || 'Erro ao criar orçamento.');
+            }
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+            showAlert('error', 'Erro ao criar orçamento.');
+        });
+    });
+});
+
+// Função para editar orçamento
+function editarOrcamento(orcamentoId) {
+    window.location.href = `/orcamento/${orcamentoId}/editar/`;
+}
+
+</script>
+{% endblock %}

@@ -1,0 +1,337 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Dashboard - Sistema de Gestão{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="h3 mb-4">
+                <i class="fas fa-tachometer-alt text-primary me-2"></i>
+                Dashboard
+            </h1>
+        </div>
+    </div>
+    
+    <!-- Cards de Estatísticas -->
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-primary shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                Clientes
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_clientes }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-users fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a href="{% url 'clientes' %}" class="btn btn-primary btn-sm">
+                        <i class="fas fa-eye me-1"></i>Ver Todos
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-success shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                Produtos
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_produtos }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-boxes fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a href="{% url 'estoque' %}" class="btn btn-success btn-sm">
+                        <i class="fas fa-eye me-1"></i>Ver Estoque
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                Fornecedores
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_fornecedores }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-truck fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a href="{% url 'fornecedores' %}" class="btn btn-info btn-sm">
+                        <i class="fas fa-eye me-1"></i>Ver Todos
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-warning shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                Funcionários
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_funcionarios }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="fas fa-user-tie fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <a href="{% url 'funcionarios' %}" class="btn btn-warning btn-sm">
+                        <i class="fas fa-eye me-1"></i>Ver Todos
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Seção de Balanços (apenas para Admin/Gerente) -->
+    {% if mostrar_balanco %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-chart-line text-success me-2"></i>
+                        Balanço Financeiro
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <!-- Resumo Anual -->
+                    <div class="row mb-4">
+                        <div class="col-md-4">
+                            <div class="card border-left-success">
+                                <div class="card-body">
+                                    <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                        Lucro {{ ano_atual }}
+                                    </div>
+                                    <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                        R$ {{ total_ano_atual|floatformat:2 }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card border-left-info">
+                                <div class="card-body">
+                                    <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                        Lucro {{ ano_anterior }}
+                                    </div>
+                                    <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                        R$ {{ total_ano_anterior|floatformat:2 }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card {% if crescimento_positivo %}border-left-success{% else %}border-left-warning{% endif %}">
+                                <div class="card-body">
+                                    <div class="text-xs font-weight-bold {% if crescimento_positivo %}text-success{% else %}text-warning{% endif %} text-uppercase mb-1">
+                                        Crescimento
+                                    </div>
+                                    <div class="h5 mb-0 font-weight-bold {% if crescimento_positivo %}text-success{% else %}text-warning{% endif %}">
+                                        {% if crescimento_positivo %}+{% endif %}{{ percentual_crescimento|floatformat:1 }}%
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Balanços Mensais -->
+                    <h6 class="mb-3">Balanços Mensais:</h6>
+                    {% if balanco_mensal %}
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover">
+                            <thead class="table-primary">
+                                <tr>
+                                    <th scope="col">Período</th>
+                                    <th scope="col">Mês</th>
+                                    <th scope="col">Ano</th>
+                                    <th scope="col" class="text-end">Valor (R$)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for balanco in balanco_mensal %}
+                                <tr>
+                                    <td><strong>{{ balanco.periodo }}</strong></td>
+                                    <td>{{ balanco.nome_mes }}</td>
+                                    <td>{{ balanco.ano }}</td>
+                                    <td class="text-end">
+                                        <span class="badge bg-success fs-6">
+                                            R$ {{ balanco.valor|floatformat:2 }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            <tfoot class="table-light">
+                                <tr>
+                                    <td colspan="3"><strong>Total de Períodos:</strong></td>
+                                    <td class="text-end">
+                                        <strong>{{ balanco_mensal|length }} mês{{ balanco_mensal|length|pluralize:"es" }}</strong>
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-info" role="alert">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Nenhum orçamento aprovado encontrado nos últimos meses.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <!-- Ações Rápidas para outros cargos -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Ações Rápidas</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <a href="{% url 'clientes' %}" class="btn btn-primary btn-block">
+                                <i class="fas fa-user-plus"></i> Novo Cliente
+                            </a>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <a href="{% url 'estoque' %}" class="btn btn-success btn-block">
+                                <i class="fas fa-box"></i> Novo Produto
+                            </a>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <a href="{% url 'fornecedores' %}" class="btn btn-warning btn-block">
+                                <i class="fas fa-truck"></i> Novo Fornecedor
+                            </a>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <a href="{% url 'orcamento' %}" class="btn btn-info btn-block">
+                                <i class="fas fa-file-invoice-dollar"></i> Novo Orçamento
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Informações do Sistema para outros cargos -->
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-info-circle text-info me-2"></i>
+                        Bem-vindo ao Sistema
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <p class="card-text">
+                        Olá, <strong>{{ user.get_full_name|default:user.username }}</strong>!
+                    </p>
+                    <p class="card-text">
+                        Você está logado como <span class="badge bg-primary">{{ perfil_usuario.get_cargo_display|default:"Funcionário" }}</span>
+                    </p>
+                    <p class="card-text">
+                        Use o menu lateral para navegar pelas diferentes seções do sistema.
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-cogs text-secondary me-2"></i>
+                        Configurações
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <p class="card-text">
+                        Configure as informações da sua empresa e perfil de usuário.
+                    </p>
+                    <a href="{% url 'configuracoes' %}" class="btn btn-secondary">
+                        <i class="fas fa-cog me-2"></i>
+                        Ir para Configurações
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+
+</div>
+
+<style>
+.border-left-primary {
+    border-left: 0.25rem solid #4e73df !important;
+}
+
+.border-left-success {
+    border-left: 0.25rem solid #1cc88a !important;
+}
+
+.border-left-info {
+    border-left: 0.25rem solid #36b9cc !important;
+}
+
+.border-left-warning {
+    border-left: 0.25rem solid #f6c23e !important;
+}
+
+.text-xs {
+    font-size: 0.7rem;
+}
+
+.font-weight-bold {
+    font-weight: 700 !important;
+}
+
+.text-gray-800 {
+    color: #5a5c69 !important;
+}
+
+.text-gray-300 {
+    color: #dddfeb !important;
+}
+
+.card {
+    transition: all 0.3s;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1) !important;
+}
+</style>
+{% endblock %}

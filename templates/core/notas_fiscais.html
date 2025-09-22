@@ -1,0 +1,435 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Notas Fiscais{% endblock %}
+
+{% block extra_css %}
+<style>
+    .nf-card {
+        border-left: 4px solid #6c757d;
+        transition: all 0.3s ease;
+    }
+    .nf-card.emitida {
+        border-left-color: #28a745;
+    }
+    .nf-card.cancelada {
+        border-left-color: #dc3545;
+    }
+    .nf-card.erro {
+        border-left-color: #ffc107;
+    }
+    .status-badge {
+        font-size: 0.75rem;
+        padding: 0.25rem 0.5rem;
+    }
+    .ambiente-badge {
+        font-size: 0.7rem;
+        padding: 0.2rem 0.4rem;
+    }
+    .btn-download {
+        padding: 0.25rem 0.5rem;
+        font-size: 0.8rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="fas fa-file-invoice"></i> Notas Fiscais</h2>
+                <div>
+                    <button type="button" class="btn btn-outline-secondary me-2" onclick="toggleFiltros()">
+                        <i class="fas fa-filter"></i> Filtros
+                    </button>
+                    <button type="button" class="btn btn-success me-2" onclick="sincronizarNotas()">
+                        <i class="fas fa-sync-alt"></i> Sincronizar
+                    </button>
+                    <a href="{% url 'configuracao_fiscal' %}" class="btn btn-primary">
+                        <i class="fas fa-cog"></i> Configurações
+                    </a>
+                </div>
+            </div>
+
+            <!-- Filtros -->
+            <div class="card mb-4" id="filtrosCard" style="display: none;">
+                <div class="card-body">
+                    <form method="get" class="row g-3">
+                        <div class="col-md-3">
+                            <label for="status" class="form-label">Status</label>
+                            <select name="status" id="status" class="form-select">
+                                <option value="">Todos</option>
+                                <option value="emitida" {% if request.GET.status == 'emitida' %}selected{% endif %}>Emitida</option>
+                                <option value="cancelada" {% if request.GET.status == 'cancelada' %}selected{% endif %}>Cancelada</option>
+                                <option value="erro" {% if request.GET.status == 'erro' %}selected{% endif %}>Erro</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="ambiente" class="form-label">Ambiente</label>
+                            <select name="ambiente" id="ambiente" class="form-select">
+                                <option value="">Todos</option>
+                                <option value="sandbox" {% if request.GET.ambiente == 'sandbox' %}selected{% endif %}>Sandbox</option>
+                                <option value="producao" {% if request.GET.ambiente == 'producao' %}selected{% endif %}>Produção</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="data_inicio" class="form-label">Data Início</label>
+                            <input type="date" name="data_inicio" id="data_inicio" class="form-control" value="{{ request.GET.data_inicio }}">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="data_fim" class="form-label">Data Fim</label>
+                            <input type="date" name="data_fim" id="data_fim" class="form-control" value="{{ request.GET.data_fim }}">
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search"></i> Filtrar
+                            </button>
+                            <a href="{% url 'notas_fiscais' %}" class="btn btn-outline-secondary">
+                                <i class="fas fa-times"></i> Limpar
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Estatísticas -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <h5 class="card-title text-primary">{{ stats.total }}</h5>
+                            <p class="card-text">Total de NFs</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <h5 class="card-title text-success">{{ stats.emitidas }}</h5>
+                            <p class="card-text">Emitidas</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <h5 class="card-title text-danger">{{ stats.canceladas }}</h5>
+                            <p class="card-text">Canceladas</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <h5 class="card-title text-warning">{{ stats.erros }}</h5>
+                            <p class="card-text">Com Erro</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista de Notas Fiscais -->
+            <div class="row">
+                {% for nf in notas_fiscais %}
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card nf-card {{ nf.status }}">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0">
+                                <i class="fas fa-file-invoice"></i> 
+                                NF-e {{ nf.numero|default:"---" }}
+                            </h6>
+                            <div>
+                                <span class="badge ambiente-badge {% if nf.configuracao.api_ambiente == 'sandbox' %}bg-warning text-dark{% else %}bg-info{% endif %}">
+                                    {{ nf.configuracao.get_api_ambiente_display }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-2">
+                                <span class="badge status-badge {% if nf.status == 'emitida' %}bg-success{% elif nf.status == 'cancelada' %}bg-danger{% elif nf.status == 'erro' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {% if nf.status == 'emitida' %}
+                                        <i class="fas fa-check"></i> Emitida
+                                    {% elif nf.status == 'cancelada' %}
+                                        <i class="fas fa-times"></i> Cancelada
+                                    {% elif nf.status == 'erro' %}
+                                        <i class="fas fa-exclamation-triangle"></i> Erro
+                                    {% else %}
+                                        <i class="fas fa-clock"></i> {{ nf.get_status_display }}
+                                    {% endif %}
+                                </span>
+                            </div>
+                            
+                            <div class="mb-2">
+                                <strong>Cliente:</strong><br>
+                                <small>{{ nf.orcamento.cliente.nome }}</small>
+                            </div>
+                            
+                            <div class="row mb-2">
+                                <div class="col-6">
+                                    <small class="text-muted">Valor Total</small>
+                                    <div class="fw-bold">R$ {{ nf.valor_total|floatformat:2 }}</div>
+                                </div>
+                                <div class="col-6">
+                                    <small class="text-muted">Série</small>
+                                    <div class="fw-bold">{{ nf.serie|default:"---" }}</div>
+                                </div>
+                            </div>
+                            
+                            {% if nf.chave_acesso %}
+                            <div class="mb-2">
+                                <small class="text-muted">Chave de Acesso:</small>
+                                <div class="small font-monospace text-break">{{ nf.chave_acesso }}</div>
+                            </div>
+                            {% endif %}
+                            
+                            <div class="mb-2">
+                                <small class="text-muted">Emitida em:</small>
+                                <div class="small">{{ nf.data_emissao|date:"d/m/Y H:i" }}</div>
+                            </div>
+                            
+                            {% if nf.mensagem_erro %}
+                            <div class="alert alert-warning alert-sm p-2 mb-2">
+                                <small><strong>Erro:</strong> {{ nf.mensagem_erro|truncatechars:100 }}</small>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="card-footer">
+                            <div class="btn-group w-100" role="group">
+                                <button type="button" class="btn btn-sm btn-info" 
+                                        onclick="verDetalhes({{ nf.id }})" title="Ver Detalhes">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                                
+                                {% if nf.status == 'emitida' %}
+                                    {% if nf.xml_nfe %}
+                                        <a href="{{ nf.xml_nfe.url }}" class="btn btn-sm btn-success btn-download" 
+                                           download title="Download XML">
+                                            <i class="fas fa-file-code"></i> XML
+                                        </a>
+                                    {% endif %}
+                                    
+                                    {% if nf.pdf_nfe %}
+                                        <a href="{{ nf.pdf_nfe.url }}" class="btn btn-sm btn-danger btn-download" 
+                                           target="_blank" title="Visualizar PDF">
+                                            <i class="fas fa-file-pdf"></i> PDF
+                                        </a>
+                                    {% endif %}
+                                    
+                                    <button type="button" class="btn btn-sm btn-warning" 
+                                            onclick="cancelarNF({{ nf.id }})" title="Cancelar NF-e">
+                                        <i class="fas fa-ban"></i>
+                                    </button>
+                                {% endif %}
+                                
+                                {% if nf.status == 'erro' %}
+                                    <button type="button" class="btn btn-sm btn-primary" 
+                                            onclick="reemitirNF({{ nf.id }})" title="Tentar Reemitir">
+                                        <i class="fas fa-redo"></i>
+                                    </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-12">
+                    <div class="text-center py-5">
+                        <i class="fas fa-file-invoice fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">Nenhuma nota fiscal encontrada</h5>
+                        <p class="text-muted">As notas fiscais aparecerão aqui quando os orçamentos forem aprovados.</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Paginação -->
+            {% if is_paginated %}
+            <nav aria-label="Paginação das notas fiscais">
+                <ul class="pagination justify-content-center">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page=1{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.ambiente %}&ambiente={{ request.GET.ambiente }}{% endif %}{% if request.GET.data_inicio %}&data_inicio={{ request.GET.data_inicio }}{% endif %}{% if request.GET.data_fim %}&data_fim={{ request.GET.data_fim }}{% endif %}">
+                                <i class="fas fa-angle-double-left"></i>
+                            </a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.ambiente %}&ambiente={{ request.GET.ambiente }}{% endif %}{% if request.GET.data_inicio %}&data_inicio={{ request.GET.data_inicio }}{% endif %}{% if request.GET.data_fim %}&data_fim={{ request.GET.data_fim }}{% endif %}">
+                                <i class="fas fa-angle-left"></i>
+                            </a>
+                        </li>
+                    {% endif %}
+                    
+                    <li class="page-item active">
+                        <span class="page-link">{{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+                    </li>
+                    
+                    {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.ambiente %}&ambiente={{ request.GET.ambiente }}{% endif %}{% if request.GET.data_inicio %}&data_inicio={{ request.GET.data_inicio }}{% endif %}{% if request.GET.data_fim %}&data_fim={{ request.GET.data_fim }}{% endif %}">
+                                <i class="fas fa-angle-right"></i>
+                            </a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.ambiente %}&ambiente={{ request.GET.ambiente }}{% endif %}{% if request.GET.data_inicio %}&data_inicio={{ request.GET.data_inicio }}{% endif %}{% if request.GET.data_fim %}&data_fim={{ request.GET.data_fim }}{% endif %}">
+                                <i class="fas fa-angle-double-right"></i>
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Modal Detalhes da NF -->
+<div class="modal fade" id="detalhesModal" tabindex="-1" aria-labelledby="detalhesModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="detalhesModalLabel">
+                    <i class="fas fa-file-invoice"></i> Detalhes da Nota Fiscal
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detalhesContent">
+                <!-- Conteúdo carregado via AJAX -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleFiltros() {
+    const filtrosCard = document.getElementById('filtrosCard');
+    if (filtrosCard.style.display === 'none') {
+        filtrosCard.style.display = 'block';
+    } else {
+        filtrosCard.style.display = 'none';
+    }
+}
+
+function verDetalhes(nfId) {
+    fetch(`/notas-fiscais/${nfId}/detalhes/`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('detalhesContent').innerHTML = data.html;
+                new bootstrap.Modal(document.getElementById('detalhesModal')).show();
+            } else {
+                showAlert('error', data.message);
+            }
+        })
+        .catch(error => {
+            showAlert('error', 'Erro ao carregar detalhes: ' + error.message);
+        });
+}
+
+function cancelarNF(nfId) {
+    const motivo = prompt('Digite o motivo do cancelamento:');
+    if (motivo && motivo.trim()) {
+        if (confirm('Tem certeza que deseja cancelar esta nota fiscal?')) {
+            fetch(`/notas-fiscais/${nfId}/cancelar/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `motivo=${encodeURIComponent(motivo)}`
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert('success', data.message);
+                    location.reload();
+                } else {
+                    showAlert('error', data.message);
+                }
+            })
+            .catch(error => {
+                showAlert('error', 'Erro ao cancelar nota fiscal: ' + error.message);
+            });
+        }
+    }
+}
+
+function reemitirNF(nfId) {
+    if (confirm('Deseja tentar reemitir esta nota fiscal?')) {
+        fetch(`/notas-fiscais/${nfId}/reemitir/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/x-www-form-urlencoded',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('success', data.message);
+                location.reload();
+            } else {
+                showAlert('error', data.message);
+            }
+        })
+        .catch(error => {
+            showAlert('error', 'Erro ao reemitir nota fiscal: ' + error.message);
+        });
+    }
+}
+
+function showAlert(type, message) {
+    const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+    const alertHtml = `
+        <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    
+    const container = document.querySelector('.container-fluid .row .col-12');
+    const firstChild = container.children[1];
+    firstChild.insertAdjacentHTML('afterend', alertHtml);
+}
+
+function sincronizarNotas() {
+    if (confirm('Deseja sincronizar as notas fiscais existentes na API? Esta operação pode demorar alguns minutos.')) {
+        // Mostrar loading
+        const btn = event.target.closest('button');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sincronizando...';
+        btn.disabled = true;
+        
+        fetch('/notas-fiscais/sincronizar/', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/x-www-form-urlencoded',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('success', data.message);
+                // Recarregar página após 2 segundos
+                setTimeout(() => {
+                    location.reload();
+                }, 2000);
+            } else {
+                showAlert('error', data.message);
+            }
+        })
+        .catch(error => {
+            showAlert('error', 'Erro ao sincronizar notas fiscais: ' + error.message);
+        })
+        .finally(() => {
+            // Restaurar botão
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        });
+    }
+}
+</script>
+{% endblock %}

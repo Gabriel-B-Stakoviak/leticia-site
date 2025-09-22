@@ -1,0 +1,269 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Detalhes do Funcionário{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 mb-0">
+                    <i class="fas fa-user-circle text-primary me-2"></i>
+                    Detalhes do Funcionário
+                </h1>
+                <a href="{% url 'funcionarios' %}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left me-2"></i>
+                    Voltar
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Informações Pessoais -->
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-user me-2"></i>
+                        Informações Pessoais
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="text-center mb-4">
+                        {% if funcionario.foto %}
+                            <img src="{{ funcionario.foto.url }}" alt="Foto de {{ funcionario.usuario.get_full_name }}" 
+                                 class="rounded-circle" style="width: 120px; height: 120px; object-fit: cover;">
+                        {% else %}
+                            <div class="avatar-lg bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center" 
+                                 style="width: 120px; height: 120px;">
+                                <i class="fas fa-user fa-2x"></i>
+                            </div>
+                        {% endif %}
+                        <h4 class="mt-3 mb-1">{{ funcionario.usuario.get_full_name|default:funcionario.usuario.username }}</h4>
+                        <p class="text-muted mb-0">{{ funcionario.get_cargo_display }}</p>
+                        {% if funcionario.usuario.is_active %}
+                        <span class="badge bg-success mt-2">Ativo</span>
+                        {% else %}
+                        <span class="badge bg-danger mt-2">Inativo</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="row">
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Nome Completo</label>
+                                <p class="mb-0">{{ funcionario.usuario.get_full_name|default:"Não informado" }}</p>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Nome de Usuário</label>
+                                <p class="mb-0">{{ funcionario.usuario.username }}</p>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">E-mail</label>
+                                <p class="mb-0">{{ funcionario.usuario.email|default:"Não informado" }}</p>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">CPF</label>
+                                <p class="mb-0">{{ funcionario.cpf|default:"Não informado" }}</p>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Telefone</label>
+                                <p class="mb-0">{{ funcionario.telefone|default:"Não informado" }}</p>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Data de Nascimento</label>
+                                <p class="mb-0">{{ funcionario.data_nascimento|date:"d/m/Y"|default:"Não informado" }}</p>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Endereço</label>
+                                <p class="mb-0">{{ funcionario.endereco|default:"Não informado" }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Informações Profissionais -->
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-briefcase me-2"></i>
+                        Informações Profissionais
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Cargo</label>
+                                <p class="mb-0">
+                                    <span class="badge bg-info">{{ funcionario.get_cargo_display }}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Departamento</label>
+                                <p class="mb-0">{{ funcionario.departamento|default:"Não informado" }}</p>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Data de Admissão</label>
+                                <p class="mb-0">{{ funcionario.data_admissao|date:"d/m/Y"|default:"Não informado" }}</p>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Salário</label>
+                                {% if user.perfilusuario.cargo in 'admin,gerente' %}
+                                <p class="mb-0">R$ {{ funcionario.salario|floatformat:2|default:"Não informado" }}</p>
+                                {% else %}
+                                <p class="mb-0 text-muted">Confidencial</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Observações</label>
+                                <p class="mb-0">{{ funcionario.observacoes|default:"Nenhuma observação" }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Documentos -->
+    {% if funcionario.comprovante_residencia or funcionario.documento_identidade %}
+    <div class="row">
+        <div class="col-12 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-file-alt me-2"></i>
+                        Documentos
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        {% if funcionario.comprovante_residencia %}
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Comprovante de Residência</label>
+                                <div>
+                                    <a href="{{ funcionario.comprovante_residencia.url }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-download me-1"></i>
+                                        Baixar Documento
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% if funcionario.documento_identidade %}
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Documento de Identidade</label>
+                                <div>
+                                    <a href="{{ funcionario.documento_identidade.url }}" target="_blank" class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-download me-1"></i>
+                                        Baixar Documento
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Ações -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-cogs me-2"></i>
+                        Ações
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-flex gap-2 flex-wrap">
+                        {% if pode_editar %}
+                        <a href="{% url 'editar_funcionario' funcionario.id %}" class="btn btn-primary">
+                            <i class="fas fa-edit me-2"></i>
+                            Editar Funcionário
+                        </a>
+                        {% endif %}
+                        
+                        {% if pode_desativar %}
+                        <button type="button" class="btn {% if funcionario.usuario.is_active %}btn-danger{% else %}btn-success{% endif %}" 
+                                onclick="toggleFuncionarioStatus({{ funcionario.id }}, {{ funcionario.usuario.is_active|yesno:'true,false' }})">
+                            <i class="fas {% if funcionario.usuario.is_active %}fa-user-times{% else %}fa-user-check{% endif %} me-2"></i>
+                            {% if funcionario.usuario.is_active %}Desativar{% else %}Ativar{% endif %} Funcionário
+                        </button>
+                        {% endif %}
+                        
+                        <button type="button" class="btn btn-info" onclick="window.print()">
+                            <i class="fas fa-print me-2"></i>
+                            Imprimir Detalhes
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleFuncionarioStatus(funcionarioId, isActive) {
+    const action = isActive ? 'desativar' : 'ativar';
+    const confirmMessage = `Tem certeza que deseja ${action} este funcionário?`;
+    
+    if (confirm(confirmMessage)) {
+        fetch(`/desativar_funcionario/${funcionarioId}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/json',
+            },
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(data.message);
+                location.reload();
+            } else {
+                alert('Erro: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+            alert('Erro ao processar solicitação.');
+        });
+    }
+}
+</script>
+
+{% csrf_token %}
+{% endblock %}

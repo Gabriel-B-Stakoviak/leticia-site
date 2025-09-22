@@ -1,0 +1,246 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Detalhes do Fornecedor{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 mb-0">
+                    <i class="fas fa-truck text-primary me-2"></i>
+                    Detalhes do Fornecedor
+                </h1>
+                <a href="{% url 'fornecedores' %}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left me-2"></i>
+                    Voltar
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Informações do Fornecedor -->
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-building me-2"></i>
+                        Informações do Fornecedor
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="text-center mb-4">
+                        <div class="avatar-lg bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center">
+                            {{ fornecedor.nome|first|upper }}
+                        </div>
+                        <h4 class="mt-3 mb-1">{{ fornecedor.nome }}</h4>
+                        <p class="text-muted mb-0">{{ fornecedor.email }}</p>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Nome da Empresa</label>
+                                <p class="fw-bold">{{ fornecedor.nome }}</p>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">CNPJ</label>
+                                <p class="fw-bold font-monospace">{{ fornecedor.cnpj|default:"Não informado" }}</p>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Telefone</label>
+                                <p class="fw-bold">
+                                    <i class="fas fa-phone text-muted me-1"></i>
+                                    {{ fornecedor.telefone|default:"Não informado" }}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Email</label>
+                                <p class="fw-bold">
+                                    <i class="fas fa-envelope text-muted me-1"></i>
+                                    {{ fornecedor.email|default:"Não informado" }}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Endereço</label>
+                                <p class="fw-bold">
+                                    <i class="fas fa-map-marker-alt text-muted me-1"></i>
+                                    {{ fornecedor.endereco|default:"Não informado" }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Produtos Vinculados -->
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-box me-2"></i>
+                        Produtos Vinculados ({{ produtos_vinculados.count }})
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if produtos_vinculados %}
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Produto</th>
+                                        <th>Preço</th>
+                                        <th>Estoque</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for produto in produtos_vinculados %}
+                                    <tr>
+                                        <td>
+                                            <div class="fw-bold">{{ produto.nome }}</div>
+                                            <small class="text-muted">{{ produto.codigo_interno|default:"Sem código" }}</small>
+                                        </td>
+                                        <td>
+                                            <span class="fw-bold text-success">R$ {{ produto.preco|floatformat:2 }}</span>
+                                        </td>
+                                        <td>
+                                            {% if produto.quantidade_estoque <= produto.estoque_minimo %}
+                                                <span class="badge bg-danger">{{ produto.quantidade_estoque }}</span>
+                                            {% elif produto.quantidade_estoque <= produto.ponto_reposicao %}
+                                                <span class="badge bg-warning">{{ produto.quantidade_estoque }}</span>
+                                            {% else %}
+                                                <span class="badge bg-success">{{ produto.quantidade_estoque }}</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                            <p class="text-muted mb-0">Nenhum produto vinculado a este fornecedor</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Matérias-Primas Vinculadas -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-industry me-2"></i>
+                        Matérias-Primas Vinculadas ({{ materias_primas_vinculadas.count }})
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if materias_primas_vinculadas %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Matéria-Prima</th>
+                                        <th>Unidade</th>
+                                        <th>Preço Unitário</th>
+                                        <th>Estoque Atual</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for materia in materias_primas_vinculadas %}
+                                    <tr>
+                                        <td>
+                                            <div class="fw-bold">{{ materia.nome }}</div>
+                                            <small class="text-muted">{{ materia.codigo_interno|default:"Sem código" }}</small>
+                                        </td>
+                                        <td>{{ materia.unidade_medida }}</td>
+                                        <td>
+                                            <span class="fw-bold text-success">R$ {{ materia.preco_unitario|floatformat:2 }}</span>
+                                        </td>
+                                        <td>
+                                            {% if materia.quantidade_estoque <= materia.estoque_minimo %}
+                                                <span class="badge bg-danger">{{ materia.quantidade_estoque|floatformat:2 }}</span>
+                                            {% elif materia.quantidade_estoque <= materia.ponto_reposicao %}
+                                                <span class="badge bg-warning">{{ materia.quantidade_estoque|floatformat:2 }}</span>
+                                            {% else %}
+                                                <span class="badge bg-success">{{ materia.quantidade_estoque|floatformat:2 }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if materia.precisa_reposicao %}
+                                                <span class="badge bg-warning">Reposição</span>
+                                            {% elif materia.estoque_critico %}
+                                                <span class="badge bg-danger">Crítico</span>
+                                            {% else %}
+                                                <span class="badge bg-success">Normal</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-industry fa-3x text-muted mb-3"></i>
+                            <p class="text-muted mb-0">Nenhuma matéria-prima vinculada a este fornecedor</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Informações Adicionais -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Informações Adicionais
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Data de Cadastro</label>
+                                <p class="fw-bold">
+                                    <i class="fas fa-calendar text-muted me-1"></i>
+                                    {{ fornecedor.criado_em|date:"d/m/Y H:i" }}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label text-muted">Última Atualização</label>
+                                <p class="fw-bold">
+                                    <i class="fas fa-clock text-muted me-1"></i>
+                                    {{ fornecedor.atualizado_em|date:"d/m/Y H:i" }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,360 @@
+{% extends 'core/base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Editar Funcionário - Sistema de Gestão{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 mb-0">
+                    <i class="fas fa-user-edit text-primary me-2"></i>
+                    Editar Funcionário
+                </h1>
+                <a href="{% url 'funcionarios' %}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-2"></i>
+                    Voltar
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-lg-8">
+            <form method="post" enctype="multipart/form-data" id="formEditarFuncionario">
+                {% csrf_token %}
+                
+                <!-- Informações Básicas -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-user me-2"></i>
+                            Informações Básicas
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="first_name" class="form-label">Nome</label>
+                                    <input type="text" class="form-control" id="first_name" name="first_name" 
+                                           value="{{ funcionario.usuario.first_name }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="last_name" class="form-label">Sobrenome</label>
+                                    <input type="text" class="form-control" id="last_name" name="last_name" 
+                                           value="{{ funcionario.usuario.last_name }}">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="email" class="form-label">E-mail</label>
+                                    <input type="email" class="form-control" id="email" name="email" 
+                                           value="{{ funcionario.usuario.email }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="telefone" class="form-label">Telefone</label>
+                                    <input type="text" class="form-control" id="telefone" name="telefone" 
+                                           value="{{ funcionario.telefone }}">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="cpf" class="form-label">CPF</label>
+                                    <input type="text" class="form-control" id="cpf" name="cpf" 
+                                           value="{{ funcionario.cpf }}" maxlength="14">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="rg" class="form-label">RG</label>
+                                    <input type="text" class="form-control" id="rg" name="rg" 
+                                           value="{{ funcionario.rg }}">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="data_nascimento" class="form-label">Data de Nascimento</label>
+                                    <input type="date" class="form-control" id="data_nascimento" name="data_nascimento" 
+                                           value="{{ funcionario.data_nascimento|date:'Y-m-d' }}">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="estado_civil" class="form-label">Estado Civil</label>
+                                    <select class="form-select" id="estado_civil" name="estado_civil">
+                                        <option value="">Selecione...</option>
+                                        {% for value, label in estado_civil_choices %}
+                                            <option value="{{ value }}" {% if funcionario.estado_civil == value %}selected{% endif %}>
+                                                {{ label }}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="foto" class="form-label">Foto</label>
+                                    <input type="file" class="form-control" id="foto" name="foto" accept="image/*">
+                                    {% if funcionario.foto %}
+                                        <div class="mt-2">
+                                            <img src="{{ funcionario.foto.url }}" alt="Foto atual" class="img-thumbnail" style="max-width: 100px; max-height: 100px;">
+                                            <small class="text-muted d-block">Foto atual</small>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="endereco" class="form-label">Endereço</label>
+                                    <textarea class="form-control" id="endereco" name="endereco" rows="2">{{ funcionario.endereco }}</textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Informações Profissionais -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-briefcase me-2"></i>
+                            Informações Profissionais
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="cargo" class="form-label">Cargo</label>
+                                    <select class="form-select" id="cargo" name="cargo" onchange="verificarAlteracaoCargo()">
+                                        {% for value, label in cargos_choices %}
+                                            <option value="{{ value }}" 
+                                                {% if funcionario.cargo == value %}selected{% endif %}
+                                                {% comment %} Desabilitar opção admin para não-administradores {% endcomment %}
+                                                {% if value == 'admin' and user.perfilusuario.cargo != 'admin' %}disabled{% endif %}
+                                                {% comment %} Desabilitar alteração de administradores por gerentes {% endcomment %}
+                                                {% if user.perfilusuario.cargo == 'gerente' and funcionario.cargo == 'admin' and value != 'admin' %}disabled{% endif %}>
+                                                {{ label }}
+                                                {% if value == 'admin' and user.perfilusuario.cargo != 'admin' %} (Apenas administradores){% endif %}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                    <input type="hidden" id="cargo_original" value="{{ funcionario.cargo }}">
+                                    
+                                    {% comment %} Alertas informativos {% endcomment %}
+                                    {% if user.perfilusuario.cargo == 'gerente' and funcionario.cargo == 'admin' %}
+                                        <div class="alert alert-info mt-2 mb-0">
+                                            <i class="fas fa-info-circle me-2"></i>
+                                            <small>Gerentes não podem alterar o cargo de administradores.</small>
+                                        </div>
+                                    {% endif %}
+                                    
+                                    {% if user.perfilusuario.cargo != 'admin' %}
+                                        <div class="alert alert-info mt-2 mb-0">
+                                            <i class="fas fa-info-circle me-2"></i>
+                                            <small>Apenas administradores podem promover outros para administrador.</small>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="departamento" class="form-label">Departamento</label>
+                                    <input type="text" class="form-control" id="departamento" name="departamento" 
+                                           value="{{ funcionario.departamento }}">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="data_admissao" class="form-label">Data de Admissão</label>
+                                    <input type="date" class="form-control" id="data_admissao" name="data_admissao" 
+                                           value="{{ funcionario.data_admissao|date:'Y-m-d' }}">
+                                </div>
+                            </div>
+                            {% if pode_editar_salario %}
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="salario" class="form-label">Salário</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">R$</span>
+                                        <input type="number" class="form-control" id="salario" name="salario" 
+                                               value="{{ funcionario.salario }}" step="0.01" min="0">
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                        
+                        <!-- Campo de senha admin para alteração de cargo -->
+                        <div class="row" id="senha_admin_row" style="display: none;">
+                            <div class="col-12">
+                                <div class="alert alert-warning">
+                                    <i class="fas fa-exclamation-triangle me-2"></i>
+                                    <strong>Atenção:</strong> Para alterar o cargo, é necessário informar a senha do admin1.
+                                </div>
+                                <div class="mb-3">
+                                    <label for="senha_admin" class="form-label">Senha do Admin1</label>
+                                    <input type="password" class="form-control" id="senha_admin" name="senha_admin" 
+                                           placeholder="Digite a senha do admin1">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Observações -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="fas fa-sticky-note me-2"></i>
+                            Observações
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="observacoes" class="form-label">Observações</label>
+                            <textarea class="form-control" id="observacoes" name="observacoes" rows="4" 
+                                      placeholder="Informações adicionais sobre o funcionário...">{{ funcionario.observacoes }}</textarea>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Botões -->
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{% url 'funcionarios' %}" class="btn btn-outline-secondary">
+                                <i class="fas fa-times me-2"></i>
+                                Cancelar
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-2"></i>
+                                Salvar Alterações
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Sidebar com informações -->
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Informações do Sistema
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <small class="text-muted">Usuário:</small>
+                        <div class="fw-bold">{{ funcionario.usuario.username }}</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <small class="text-muted">Último Login:</small>
+                        <div>{{ funcionario.usuario.last_login|date:"d/m/Y H:i"|default:"Nunca" }}</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <small class="text-muted">Data de Cadastro:</small>
+                        <div>{{ funcionario.usuario.date_joined|date:"d/m/Y H:i" }}</div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <small class="text-muted">Status da Conta:</small>
+                        <div>
+                            {% if funcionario.usuario.is_active %}
+                                <span class="badge bg-success">Ativa</span>
+                            {% else %}
+                                <span class="badge bg-danger">Inativa</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function verificarAlteracaoCargo() {
+    const cargoAtual = document.getElementById('cargo').value;
+    const cargoOriginal = document.getElementById('cargo_original').value;
+    const senhaAdminRow = document.getElementById('senha_admin_row');
+    
+    // Verificar regras de permissão
+    const cargoEditor = '{{ user.perfilusuario.cargo }}';
+    const cargoFuncionario = '{{ funcionario.cargo }}';
+    
+    // Regra 1: Gerentes não podem alterar cargo de administradores
+    if (cargoEditor === 'gerente' && cargoFuncionario === 'admin' && cargoAtual !== cargoOriginal) {
+        alert('Gerentes não podem alterar o cargo de administradores.');
+        document.getElementById('cargo').value = cargoOriginal;
+        return;
+    }
+    
+    // Regra 2: Apenas administradores podem promover outros para administrador
+    if (cargoAtual === 'admin' && cargoEditor !== 'admin') {
+        alert('Apenas administradores podem promover outros para administrador.');
+        document.getElementById('cargo').value = cargoOriginal;
+        return;
+    }
+    
+    if (cargoAtual !== cargoOriginal) {
+        senhaAdminRow.style.display = 'block';
+        document.getElementById('senha_admin').required = true;
+    } else {
+        senhaAdminRow.style.display = 'none';
+        document.getElementById('senha_admin').required = false;
+        document.getElementById('senha_admin').value = '';
+    }
+}
+
+// Máscara para CPF
+document.getElementById('cpf').addEventListener('input', function(e) {
+    let value = e.target.value.replace(/\D/g, '');
+    if (value.length <= 11) {
+        value = value.replace(/(\d{3})(\d)/, '$1.$2');
+        value = value.replace(/(\d{3})(\d)/, '$1.$2');
+        value = value.replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+        e.target.value = value;
+    }
+});
+
+// Validação do formulário
+document.getElementById('formEditarFuncionario').addEventListener('submit', function(e) {
+    const cargoAtual = document.getElementById('cargo').value;
+    const cargoOriginal = document.getElementById('cargo_original').value;
+    const senhaAdmin = document.getElementById('senha_admin').value;
+    
+    if (cargoAtual !== cargoOriginal && !senhaAdmin) {
+        e.preventDefault();
+        alert('É necessário informar a senha do admin1 para alterar o cargo.');
+        document.getElementById('senha_admin').focus();
+    }
+});
+</script>
+{% endblock %}

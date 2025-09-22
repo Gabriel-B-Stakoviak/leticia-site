@@ -1,0 +1,409 @@
+{% extends 'core/base.html' %}
+{% load static %}
+
+{% block title %}Receitas/BOM{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="card-title">Gestão de Receitas/BOM</h3>
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalAdicionarReceita">
+                        <i class="fas fa-plus"></i> Adicionar Receita
+                    </button>
+                </div>
+                
+                <div class="card-body">
+                    <!-- Filtros -->
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="filtroProduto" class="form-label">Filtrar por Produto:</label>
+                            <select class="form-select" id="filtroProduto" onchange="aplicarFiltros()">
+                                <option value="">Todos os produtos</option>
+                                {% for produto in produtos %}
+                                    <option value="{{ produto.id }}" {% if filtro_produto == produto.id|stringformat:'s' %}selected{% endif %}>
+                                        {{ produto.nome }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <button type="button" class="btn btn-secondary" onclick="limparFiltros()">
+                                <i class="fas fa-times"></i> Limpar Filtros
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Tabela de Receitas -->
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Produto Final</th>
+                                    <th>Versão</th>
+                                    <th>Quantidade Produzida</th>
+                                    <th>Itens da Receita</th>
+                                    <th>Custo Total</th>
+                                    <th>Status</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for receita in receitas %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ receita.produto.nome }}</strong>
+                                        <br><small class="text-muted">{{ receita.produto.codigo_interno }}</small>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-info">v{{ receita.versao }}</span>
+                                        {% if receita.ativa %}
+                                            <span class="badge bg-success">Ativa</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ receita.quantidade_produzida|floatformat:2 }} {{ receita.produto.unidade_medida }}</td>
+                                    <td>
+                                        <small>
+                                            {% for item in receita.itemreceita_set.all|slice:":3" %}
+                                                • {{ item.materia_prima.nome }} ({{ item.quantidade|floatformat:2 }} {{ item.materia_prima.unidade_medida }})<br>
+                                            {% endfor %}
+                                            {% if receita.itemreceita_set.count > 3 %}
+                                                <span class="text-muted">... e mais {{ receita.itemreceita_set.count|add:"-3" }} item{{ receita.itemreceita_set.count|add:"-3"|pluralize }}</span>
+                                            {% endif %}
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <strong>R$ {{ receita.custo_total|floatformat:2 }}</strong>
+                                        <br><small class="text-muted">R$ {{ receita.custo_unitario|floatformat:2 }}/un</small>
+                                    </td>
+                                    <td>
+                                        {% if receita.ativa %}
+                                            <span class="badge bg-success">Ativa</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Inativa</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <button type="button" class="btn btn-sm btn-outline-info" 
+                                                    onclick="visualizarReceita({{ receita.id }})" title="Visualizar">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-primary" 
+                                                    onclick="editarReceita({{ receita.id }})" title="Editar">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            {% if not receita.ativa %}
+                                            <button type="button" class="btn btn-sm btn-outline-danger" 
+                                                    onclick="confirmarExclusao({{ receita.id }}, '{{ receita.produto.nome }} v{{ receita.versao }}')" title="Excluir">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted">
+                                        Nenhuma receita encontrada.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Adicionar Receita -->
+<div class="modal fade" id="modalAdicionarReceita" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Adicionar Receita/BOM</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formAdicionarReceita">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="produto" class="form-label">Produto Final *</label>
+                                <select class="form-select" id="produto" name="produto" required>
+                                    <option value="">Selecione o produto...</option>
+                                    {% for produto in produtos %}
+                                        <option value="{{ produto.id }}">{{ produto.nome }} ({{ produto.codigo_interno }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="quantidade_produzida" class="form-label">Quantidade Produzida *</label>
+                                <input type="number" class="form-control" id="quantidade_produzida" name="quantidade_produzida" step="0.01" min="0.01" required>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="versao" class="form-label">Versão</label>
+                                <input type="text" class="form-control" id="versao" name="versao" value="1.0" placeholder="1.0">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="observacoes" class="form-label">Observações</label>
+                        <textarea class="form-control" id="observacoes" name="observacoes" rows="2" placeholder="Observações sobre a receita"></textarea>
+                    </div>
+                    
+                    <hr>
+                    
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6>Itens da Receita</h6>
+                        <button type="button" class="btn btn-sm btn-success" onclick="adicionarItem()">
+                            <i class="fas fa-plus"></i> Adicionar Item
+                        </button>
+                    </div>
+                    
+                    <div id="itensReceita">
+                        <!-- Itens serão adicionados dinamicamente -->
+                    </div>
+                    
+                    <div class="row mt-3">
+                        <div class="col-md-6 offset-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    <h6>Resumo de Custos</h6>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Custo Total:</span>
+                                        <strong id="custoTotal">R$ 0,00</strong>
+                                    </div>
+                                    <div class="d-flex justify-content-between">
+                                        <span>Custo Unitário:</span>
+                                        <strong id="custoUnitario">R$ 0,00</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Adicionar Receita</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Visualizar Receita -->
+<div class="modal fade" id="modalVisualizarReceita" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Detalhes da Receita</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="conteudoVisualizacao">
+                <!-- Conteúdo será carregado dinamicamente -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let contadorItens = 0;
+let materiasDisponiveis = [];
+
+// Carregar matérias-primas disponíveis
+fetch('/api/materias_primas/')
+    .then(response => response.json())
+    .then(data => {
+        materiasDisponiveis = data;
+    })
+    .catch(error => console.error('Erro ao carregar matérias-primas:', error));
+
+// Aplicar filtros
+function aplicarFiltros() {
+    const produto = document.getElementById('filtroProduto').value;
+    
+    const params = new URLSearchParams();
+    if (produto) params.append('produto', produto);
+    
+    window.location.href = '{% url "receitas" %}?' + params.toString();
+}
+
+// Limpar filtros
+function limparFiltros() {
+    window.location.href = '{% url "receitas" %}';
+}
+
+// Adicionar item à receita
+function adicionarItem() {
+    contadorItens++;
+    const container = document.getElementById('itensReceita');
+    
+    const itemHtml = `
+        <div class="row mb-2 item-receita" id="item-${contadorItens}">
+            <div class="col-md-5">
+                <select class="form-select" name="materia_prima_${contadorItens}" onchange="atualizarCustos()" required>
+                    <option value="">Selecione a matéria-prima...</option>
+                    {% for materia in materias_primas %}
+                        <option value="{{ materia.id }}" data-preco="{{ materia.preco_unitario }}">{{ materia.nome }} ({{ materia.unidade_medida }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <input type="number" class="form-control" name="quantidade_${contadorItens}" placeholder="Quantidade" step="0.01" min="0.01" onchange="atualizarCustos()" required>
+            </div>
+            <div class="col-md-3">
+                <input type="text" class="form-control" name="observacoes_${contadorItens}" placeholder="Observações (opcional)">
+            </div>
+            <div class="col-md-1">
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="removerItem(${contadorItens})">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </div>
+    `;
+    
+    container.insertAdjacentHTML('beforeend', itemHtml);
+}
+
+// Remover item da receita
+function removerItem(id) {
+    document.getElementById(`item-${id}`).remove();
+    atualizarCustos();
+}
+
+// Atualizar custos
+function atualizarCustos() {
+    let custoTotal = 0;
+    const quantidadeProduzida = parseFloat(document.getElementById('quantidade_produzida').value) || 1;
+    
+    document.querySelectorAll('.item-receita').forEach(item => {
+        const select = item.querySelector('select');
+        const quantidadeInput = item.querySelector('input[type="number"]');
+        
+        if (select.value && quantidadeInput.value) {
+            const preco = parseFloat(select.selectedOptions[0].dataset.preco) || 0;
+            const quantidade = parseFloat(quantidadeInput.value) || 0;
+            custoTotal += preco * quantidade;
+        }
+    });
+    
+    const custoUnitario = custoTotal / quantidadeProduzida;
+    
+    document.getElementById('custoTotal').textContent = `R$ ${custoTotal.toFixed(2).replace('.', ',')}`;
+    document.getElementById('custoUnitario').textContent = `R$ ${custoUnitario.toFixed(2).replace('.', ',')}`;
+}
+
+// Adicionar receita
+document.getElementById('formAdicionarReceita').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData();
+    formData.append('produto', document.getElementById('produto').value);
+    formData.append('quantidade_produzida', document.getElementById('quantidade_produzida').value);
+    formData.append('versao', document.getElementById('versao').value);
+    formData.append('observacoes', document.getElementById('observacoes').value);
+    
+    // Adicionar itens
+    const itens = [];
+    document.querySelectorAll('.item-receita').forEach((item, index) => {
+        const select = item.querySelector('select');
+        const quantidadeInput = item.querySelector('input[type="number"]');
+        const observacoesInput = item.querySelector('input[type="text"]');
+        
+        if (select.value && quantidadeInput.value) {
+            itens.push({
+                materia_prima: select.value,
+                quantidade: quantidadeInput.value,
+                observacoes: observacoesInput.value
+            });
+        }
+    });
+    
+    formData.append('itens', JSON.stringify(itens));
+    
+    fetch('{% url "adicionar_receita" %}', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            location.reload();
+        } else {
+            alert('Erro: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Erro:', error);
+        alert('Erro ao adicionar receita.');
+    });
+});
+
+// Visualizar receita
+function visualizarReceita(id) {
+    fetch(`/visualizar_receita/${id}/`)
+        .then(response => response.text())
+        .then(html => {
+            document.getElementById('conteudoVisualizacao').innerHTML = html;
+            new bootstrap.Modal(document.getElementById('modalVisualizarReceita')).show();
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+            alert('Erro ao carregar receita.');
+        });
+}
+
+// Editar receita
+function editarReceita(id) {
+    // Implementar edição de receita
+    alert('Funcionalidade de edição em desenvolvimento.');
+}
+
+// Confirmar exclusão
+function confirmarExclusao(id, nome) {
+    if (confirm(`Tem certeza que deseja excluir a receita "${nome}"?`)) {
+        fetch(`/excluir_receita/${id}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(data.message);
+                location.reload();
+            } else {
+                alert('Erro: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+            alert('Erro ao excluir receita.');
+        });
+    }
+}
+
+// Adicionar primeiro item ao carregar
+document.addEventListener('DOMContentLoaded', function() {
+    adicionarItem();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,364 @@
+{% extends 'core/base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Editar Orçamento - Sistema de Gestão{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 mb-0">
+                    <i class="fas fa-edit text-primary me-2"></i>
+                    Editar Orçamento #{{ orcamento.numero }}
+                </h1>
+                <a href="{% url 'orcamento' %}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left me-2"></i>
+                    Voltar
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Informações do Orçamento -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Informações do Orçamento</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Número:</strong> {{ orcamento.numero }}</p>
+                    <p><strong>Status:</strong> 
+                        <span class="badge bg-{% if orcamento.status == 'rascunho' %}secondary{% elif orcamento.status == 'enviado' %}warning{% elif orcamento.status == 'aprovado' %}success{% elif orcamento.status == 'rejeitado' %}danger{% else %}dark{% endif %}">
+                            {{ orcamento.get_status_display }}
+                        </span>
+                    </p>
+                    <p><strong>Data de Criação:</strong> {{ orcamento.data_criacao|date:"d/m/Y H:i" }}</p>
+                    <p><strong>Vendedor:</strong> {{ orcamento.vendedor.get_full_name|default:orcamento.vendedor.username }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Totais Atuais</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Subtotal:</strong> R$ {{ orcamento.subtotal|floatformat:2 }}</p>
+                    <p><strong>Desconto:</strong> {{ orcamento.desconto_percentual }}%</p>
+                    <p><strong>Valor Total:</strong> <span class="text-success fw-bold">R$ {{ orcamento.valor_total|floatformat:2 }}</span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Formulário de Edição -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Editar Dados do Orçamento</h5>
+        </div>
+        <div class="card-body">
+            <form id="formEditarOrcamento" method="post">
+                {% csrf_token %}
+                
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label for="cliente" class="form-label">Cliente *</label>
+                        <select class="form-select" id="cliente" name="cliente" required>
+                            <option value="">Selecione um cliente...</option>
+                            {% for cliente in clientes %}
+                                <option value="{{ cliente.id }}" {% if cliente.id == orcamento.cliente.id %}selected{% endif %}>
+                                    {{ cliente.nome }} - {{ cliente.email }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="data_validade" class="form-label">Data de Validade *</label>
+                        <input type="date" class="form-control" id="data_validade" name="data_validade" 
+                               value="{{ orcamento.data_validade|date:'Y-m-d' }}" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="desconto" class="form-label">Desconto (%)</label>
+                        <input type="number" class="form-control" id="desconto" name="desconto" 
+                               min="0" max="100" step="0.01" value="{{ orcamento.desconto_percentual }}" 
+                               onchange="atualizarTotais()">
+                    </div>
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-12">
+                        <label for="observacoes" class="form-label">Observações</label>
+                        <textarea class="form-control" id="observacoes" name="observacoes" rows="3">{{ orcamento.observacoes }}</textarea>
+                    </div>
+                </div>
+                
+                <!-- Produtos -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label mb-0">Produtos do Orçamento</label>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="adicionarProduto()">
+                            <i class="fas fa-plus me-1"></i> Adicionar Produto
+                        </button>
+                    </div>
+                    
+                    <div id="listaProdutos">
+                        {% for item in orcamento.itens.all %}
+                        <div class="produto-item mb-3 p-3 border rounded" data-index="{{ forloop.counter0 }}">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label class="form-label">Produto</label>
+                                    <select class="form-select produto-select" name="produto[]" onchange="atualizarPrecoProduto({{ forloop.counter0 }})" required>
+                                        <option value="">Selecione um produto...</option>
+                                        {% for produto in produtos %}
+                                            <option value="{{ produto.id }}" data-preco="{{ produto.preco }}" data-estoque="{{ produto.quantidade_estoque }}"
+                                                    {% if produto.id == item.produto.id %}selected{% endif %}>
+                                                {{ produto.nome }} (Estoque: {{ produto.quantidade_estoque }})
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Quantidade</label>
+                                    <input type="number" class="form-control quantidade-input" name="quantidade[]" 
+                                           min="1" value="{{ item.quantidade }}" onchange="calcularSubtotalItem({{ forloop.counter0 }})" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">Preço Unitário</label>
+                                    <input type="number" class="form-control preco-input" name="preco[]" 
+                                           step="0.01" min="0" value="{{ item.preco_unitario }}" readonly>
+                                </div>
+                                <div class="col-md-1 d-flex align-items-end">
+                                    <button type="button" class="btn btn-danger btn-sm" onclick="removerProduto({{ forloop.counter0 }})">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="row mt-2">
+                                <div class="col-12 text-end">
+                                    <small class="text-muted">Subtotal: <span class="subtotal-item">R$ {{ item.subtotal|floatformat:2 }}</span></small>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                
+                <!-- Totais -->
+                <div class="row">
+                    <div class="col-md-8"></div>
+                    <div class="col-md-4">
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between">
+                                    <span>Subtotal:</span>
+                                    <span id="subtotal">R$ {{ orcamento.subtotal|floatformat:2 }}</span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span>Desconto:</span>
+                                    <span id="valorDesconto">R$ {{ orcamento.valor_desconto|floatformat:2 }}</span>
+                                </div>
+                                <hr>
+                                <div class="d-flex justify-content-between fw-bold">
+                                    <span>Total:</span>
+                                    <span id="total">R$ {{ orcamento.valor_total|floatformat:2 }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-success me-2">
+                        <i class="fas fa-save me-2"></i>
+                        Salvar Alterações
+                    </button>
+                    <a href="{% url 'orcamento' %}" class="btn btn-secondary">
+                        <i class="fas fa-times me-2"></i>
+                        Cancelar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+.card {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    border: 1px solid rgba(0, 0, 0, 0.125);
+}
+
+.produto-item {
+    background-color: #f8f9fa;
+}
+
+.produto-item:hover {
+    background-color: #e9ecef;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let contadorProdutos = {{ orcamento.itens.count }};
+const produtosData = {{ produtos_json|safe }};
+
+function adicionarProduto() {
+    const listaProdutos = document.getElementById('listaProdutos');
+    
+    // Criar options dos produtos dinamicamente
+    let optionsProdutos = '<option value="">Selecione um produto...</option>';
+    produtosData.forEach(produto => {
+        optionsProdutos += `<option value="${produto.id}" data-preco="${produto.preco}" data-estoque="${produto.estoque}">${produto.nome} (Estoque: ${produto.estoque})</option>`;
+    });
+    
+    const produtoHtml = `
+        <div class="produto-item mb-3 p-3 border rounded" data-index="${contadorProdutos}">
+            <div class="row">
+                <div class="col-md-6">
+                    <label class="form-label">Produto</label>
+                    <select class="form-select produto-select" name="produto[]" onchange="atualizarPrecoProduto(${contadorProdutos})" required>
+                        ${optionsProdutos}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Quantidade</label>
+                    <input type="number" class="form-control quantidade-input" name="quantidade[]" min="1" value="1" onchange="calcularSubtotalItem(${contadorProdutos})" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Preço Unitário</label>
+                    <input type="number" class="form-control preco-input" name="preco[]" step="0.01" min="0" readonly>
+                </div>
+                <div class="col-md-1 d-flex align-items-end">
+                    <button type="button" class="btn btn-danger btn-sm" onclick="removerProduto(${contadorProdutos})">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="row mt-2">
+                <div class="col-12 text-end">
+                    <small class="text-muted">Subtotal: <span class="subtotal-item">R$ 0,00</span></small>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    listaProdutos.insertAdjacentHTML('beforeend', produtoHtml);
+    contadorProdutos++;
+}
+
+function atualizarPrecoProduto(index) {
+    const produtoItem = document.querySelector(`[data-index="${index}"]`);
+    const select = produtoItem.querySelector('.produto-select');
+    const precoInput = produtoItem.querySelector('.preco-input');
+    
+    if (select.value) {
+        const option = select.options[select.selectedIndex];
+        const preco = parseFloat(option.dataset.preco) || 0;
+        precoInput.value = preco.toFixed(2);
+        calcularSubtotalItem(index);
+    } else {
+        precoInput.value = '';
+        calcularSubtotalItem(index);
+    }
+}
+
+function calcularSubtotalItem(index) {
+    const produtoItem = document.querySelector(`[data-index="${index}"]`);
+    const quantidade = parseFloat(produtoItem.querySelector('.quantidade-input').value) || 0;
+    const preco = parseFloat(produtoItem.querySelector('.preco-input').value) || 0;
+    const subtotal = quantidade * preco;
+    
+    produtoItem.querySelector('.subtotal-item').textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
+    atualizarTotais();
+}
+
+function removerProduto(index) {
+    const produtoItem = document.querySelector(`[data-index="${index}"]`);
+    produtoItem.remove();
+    atualizarTotais();
+}
+
+function atualizarTotais() {
+    let subtotal = 0;
+    
+    // Calcular subtotal de todos os produtos
+    document.querySelectorAll('.produto-item').forEach(item => {
+        const quantidade = parseFloat(item.querySelector('.quantidade-input').value) || 0;
+        const preco = parseFloat(item.querySelector('.preco-input').value) || 0;
+        subtotal += quantidade * preco;
+    });
+    
+    // Calcular desconto
+    const descontoPercentual = parseFloat(document.getElementById('desconto').value) || 0;
+    const valorDesconto = (subtotal * descontoPercentual) / 100;
+    const total = subtotal - valorDesconto;
+    
+    // Atualizar exibição
+    document.getElementById('subtotal').textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
+    document.getElementById('valorDesconto').textContent = `R$ ${valorDesconto.toFixed(2).replace('.', ',')}`;
+    document.getElementById('total').textContent = `R$ ${total.toFixed(2).replace('.', ',')}`;
+}
+
+// Event listeners
+document.addEventListener('DOMContentLoaded', function() {
+    // Event listener para o formulário
+    document.getElementById('formEditarOrcamento').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        // Validar se há pelo menos um produto
+        const produtos = document.querySelectorAll('.produto-item');
+        if (produtos.length === 0) {
+            showAlert('error', 'Adicione pelo menos um produto ao orçamento.');
+            return;
+        }
+        
+        // Validar se todos os produtos estão preenchidos
+        let produtosValidos = true;
+        produtos.forEach(item => {
+            const select = item.querySelector('.produto-select');
+            const quantidade = item.querySelector('.quantidade-input');
+            if (!select.value || !quantidade.value || quantidade.value <= 0) {
+                produtosValidos = false;
+            }
+        });
+        
+        if (!produtosValidos) {
+            showAlert('error', 'Preencha todos os campos dos produtos corretamente.');
+            return;
+        }
+        
+        // Enviar formulário
+        const formData = new FormData(this);
+        
+        fetch(window.location.href, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('success', data.message);
+                setTimeout(() => {
+                    window.location.href = '/orcamento/';
+                }, 1500);
+            } else {
+                showAlert('error', data.message || 'Erro ao editar orçamento.');
+            }
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+            showAlert('error', 'Erro ao editar orçamento.');
+        });
+    });
+    
+    // Calcular totais iniciais
+    atualizarTotais();
+});
+</script>
+{% endblock %}

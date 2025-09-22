@@ -1,0 +1,395 @@
+{% extends 'core/base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Clientes - Sistema de Gestão{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 mb-0">
+                    <i class="fas fa-users text-primary me-2"></i>
+                    Gestão de Clientes
+                </h1>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#clienteModal" onclick="document.getElementById('clienteForm').reset(); document.getElementById('clienteId').value=''; document.getElementById('modalTitle').textContent='Adicionar Cliente';">
+                    <i class="fas fa-plus me-2"></i>
+                    Adicionar Cliente
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Filtros -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label for="filtroNome" class="form-label">Buscar por Nome</label>
+                            <input type="text" class="form-control" id="filtroNome" placeholder="Digite o nome do cliente...">
+                        </div>
+
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button type="button" class="btn btn-outline-secondary me-2" onclick="limparFiltros()">
+                                <i class="fas fa-times"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-primary" onclick="aplicarFiltros()">
+                                <i class="fas fa-search"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Tabela de Clientes -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-list me-2"></i>
+                        Lista de Clientes
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover" id="tabelaClientes">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Cliente</th>
+                                    <th>Documento</th>
+                                    <th>Telefone</th>
+                                    <th>Email</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for cliente in clientes %}
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-sm bg-success text-white rounded-circle d-flex align-items-center justify-content-center me-2">
+                                                {{ cliente.nome|first|upper }}
+                                            </div>
+                                            <div>
+                                                <div class="fw-bold">{{ cliente.nome }}</div>
+                                                <small class="text-muted">Cliente desde {{ cliente.data_cadastro|date:"d/m/Y" }}</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="font-monospace">
+                                            {% if cliente.tipo_pessoa == 'pessoa_fisica' %}
+                                                {{ cliente.cpf }}
+                                            {% else %}
+                                                {{ cliente.cnpj }}
+                                            {% endif %}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <i class="fas fa-phone text-muted me-1"></i>
+                                        {{ cliente.telefone }}
+                                    </td>
+                                    <td>
+                                        <i class="fas fa-envelope text-muted me-1"></i>
+                                        {{ cliente.email }}
+                                    </td>
+
+                                    <td>
+                                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-sm btn-outline-primary" 
+                                    onclick="editarCliente({{ cliente.id }})" 
+                                    title="Editar">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-info" 
+                                    onclick="verDetalhes({{ cliente.id }})" 
+                                    title="Ver Detalhes">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-success" 
+                                    onclick="criarOrcamento({{ cliente.id }})" 
+                                    title="Criar Orçamento">
+                                <i class="fas fa-file-invoice-dollar"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" 
+                                    onclick="excluirCliente({{ cliente.id }}, '{{ cliente.nome }}')" 
+                                    title="Excluir">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center py-4">
+                                        <div class="text-muted">
+                                            <i class="fas fa-user-plus fa-3x mb-3"></i>
+                                            <p class="mb-0">Nenhum cliente cadastrado</p>
+                                            <small>Clique em "Adicionar Cliente" para começar</small>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Adicionar/Editar Cliente -->
+<div class="modal fade" id="clienteModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-user me-2"></i>
+                    <span id="modalTitle">Adicionar Cliente</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="clienteForm" method="post">
+                {% csrf_token %}
+                <input type="hidden" id="clienteId" name="cliente_id" value="">
+                <div class="modal-body">
+
+                    
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label for="nome" class="form-label">Nome/Razão Social *</label>
+                            <input type="text" class="form-control" id="nome" name="nome" required>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="documento" class="form-label" id="labelDocumento">CPF *</label>
+                            <input type="text" class="form-control" id="documento" name="documento" required>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="telefone" class="form-label">Telefone *</label>
+                            <input type="text" class="form-control" id="telefone" name="telefone" placeholder="(00) 00000-0000" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="email" class="form-label">Email *</label>
+                            <input type="email" class="form-control" id="email" name="email" required>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="endereco" class="form-label">Endereço Completo</label>
+                        <textarea class="form-control" id="endereco" name="endereco" rows="3" placeholder="Rua, número, bairro, cidade, estado, CEP"></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="observacoes" class="form-label">Observações</label>
+                        <textarea class="form-control" id="observacoes" name="observacoes" rows="2" placeholder="Informações adicionais sobre o cliente"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-2"></i>
+                        Cancelar
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="saveCliente()">
+                        <i class="fas fa-save me-2"></i>
+                        Salvar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+.avatar-sm {
+    width: 35px;
+    height: 35px;
+    font-size: 14px;
+}
+
+.table th {
+    border-top: none;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+.btn-group .btn {
+    border-radius: 0.25rem !important;
+    margin-right: 2px;
+}
+
+.card {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    border: 1px solid rgba(0, 0, 0, 0.125);
+}
+
+.btn-check:checked + .btn {
+    background-color: var(--bs-primary);
+    border-color: var(--bs-primary);
+    color: white;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function aplicarFiltros() {
+    const nome = document.getElementById('filtroNome').value.toLowerCase();
+    const tabela = document.getElementById('tabelaClientes');
+    const linhas = tabela.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+    
+    for (let i = 0; i < linhas.length; i++) {
+        const linha = linhas[i];
+        const nomeCell = linha.cells[0]?.textContent.toLowerCase() || '';
+        
+        let mostrar = true;
+        
+        if (nome && !nomeCell.includes(nome)) mostrar = false;
+        
+        linha.style.display = mostrar ? '' : 'none';
+    }
+}
+
+function limparFiltros() {
+    document.getElementById('filtroNome').value = '';
+    aplicarFiltros();
+}
+
+function saveCliente() {
+    const form = document.getElementById('clienteForm');
+    const formData = new FormData(form);
+    const clienteId = document.getElementById('clienteId').value;
+    
+    const url = clienteId ? `/editar_cliente/${clienteId}/` : '/adicionar_cliente/';
+    
+    fetch(url, {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showAlert('Cliente salvo com sucesso!', 'success');
+            const modal = bootstrap.Modal.getInstance(document.getElementById('clienteModal'));
+            modal.hide();
+            setTimeout(() => {
+                location.reload();
+            }, 1000);
+        } else {
+            showAlert(data.message || 'Erro ao salvar cliente', 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Erro:', error);
+        showAlert('Erro ao salvar cliente', 'danger');
+    });
+}
+
+function editarCliente(id) {
+    fetch(`/editar_cliente/${id}/`)
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            const cliente = data.cliente;
+            document.getElementById('clienteId').value = cliente.id;
+            document.getElementById('nome').value = cliente.nome;
+            document.getElementById('documento').value = cliente.cpf_cnpj;
+            document.getElementById('telefone').value = cliente.telefone;
+            document.getElementById('email').value = cliente.email;
+            document.getElementById('endereco').value = cliente.endereco;
+            
+            document.getElementById('modalTitle').textContent = 'Editar Cliente';
+            const modal = new bootstrap.Modal(document.getElementById('clienteModal'));
+            modal.show();
+        } else {
+            showAlert(data.message || 'Erro ao carregar dados do cliente', 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Erro:', error);
+        showAlert('Erro ao carregar dados do cliente', 'danger');
+    });
+}
+
+function verDetalhes(id) {
+    window.location.href = `/detalhes_cliente/${id}/`;
+}
+
+function criarOrcamento(id) {
+    window.location.href = `/orcamento/?cliente=${id}`;
+}
+
+function excluirCliente(id, nome) {
+    if (confirm(`Tem certeza que deseja excluir o cliente "${nome}"?`)) {
+        fetch(`/excluir_cliente/${id}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('Cliente excluído com sucesso!', 'success');
+                setTimeout(() => {
+                    location.reload();
+                }, 1000);
+            } else {
+                showAlert(data.message || 'Erro ao excluir cliente', 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Erro:', error);
+            showAlert('Erro ao excluir cliente', 'danger');
+        });
+    }
+}
+
+function showAlert(message, type) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+    alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+    alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.body.appendChild(alertDiv);
+    
+    setTimeout(() => {
+        if (alertDiv.parentNode) {
+            alertDiv.parentNode.removeChild(alertDiv);
+        }
+    }, 5000);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Máscara para telefone
+    const telefoneInput = document.getElementById('telefone');
+    telefoneInput.addEventListener('input', function(e) {
+        let value = e.target.value.replace(/\D/g, '');
+        value = value.replace(/(\d{2})(\d)/, '($1) $2');
+        value = value.replace(/(\d{5})(\d)/, '$1-$2');
+        e.target.value = value;
+    });
+});
+
+// Filtro em tempo real
+document.getElementById('filtroNome').addEventListener('input', aplicarFiltros);
+</script>
+{% endblock %}
